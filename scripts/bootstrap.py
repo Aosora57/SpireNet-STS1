@@ -1,7 +1,8 @@
 """Restore pinned open sources and optionally prepare the user's private game copy."""
 
-import argparse, sys, os, hashlib, json, urllib.request, subprocess, tarfile, zipfile, tempfile
+import argparse, sys, os, json, subprocess, tarfile, zipfile, tempfile
 from pathlib import Path
+from fetch_file import retrieve
 
 root = Path(__file__).resolve().parents[1]
 vendor = root / "vendor"
@@ -12,15 +13,9 @@ items = json.loads((root / "config/sources.json").read_text("utf8"))
 def install(name):
     url, sha, subdir = items[name]
     path = vendor / name
-    if path.exists():
-        if hashlib.sha256(path.read_bytes()).hexdigest() != sha:
-            raise RuntimeError(f"invalid hash: {path}")
-    else:
+    if not path.exists():
         print("Fetching", name, flush=True)
-        payload = urllib.request.urlopen(url, timeout=180).read()
-        if hashlib.sha256(payload).hexdigest() != sha:
-            raise RuntimeError(f"invalid download: {name}")
-        path.write_bytes(payload)
+    retrieve(url, path, sha)
     print("OK", name)
     if not subdir or (vendor / subdir).exists():
         return
