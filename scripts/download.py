@@ -2,36 +2,17 @@
 
 from pathlib import Path
 import argparse
-import hashlib
 import json
-import os
-import shutil
-import tempfile
-import urllib.request
+from fetch_file import retrieve
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://github.com/ahzyang/SpireNet-STS1/releases/download"
 
 
-def verify(path, record):
-    if (
-        path.stat().st_size != record["size"]
-        or hashlib.sha256(path.read_bytes()).hexdigest() != record["sha256"]
-    ):
-        raise ValueError(f"Unexpected length or SHA-256 for {path}")
-
-
 def fetch(asset, tag, folder):
     name = asset["file"]
     path = folder / name
-    if not path.is_file():
-        with tempfile.TemporaryDirectory(dir=folder) as d:
-            tmp = Path(d) / name
-            with urllib.request.urlopen(f"{BASE}/{tag}/{name}", timeout=180) as src, tmp.open("wb") as dst:
-                shutil.copyfileobj(src, dst)
-            verify(tmp, asset)
-            os.replace(tmp, path)
-    verify(path, asset)
+    retrieve(f"{BASE}/{tag}/{name}", path, asset["sha256"], asset["size"])
     print("Verified", path, asset["sha256"])
 
 
