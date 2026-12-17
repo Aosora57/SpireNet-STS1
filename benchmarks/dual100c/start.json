@@ -1,0 +1,12 @@
+{
+  "time": 1797497505.4543755,
+  "samples": 352535040,
+  "step": 4530,
+  "target": 452535040,
+  "sha256": "91efd0bc58a01ad8e58b77f3fc69030c79dc47fd79215628fe3e0ebfa28e0e6a",
+  "winner": "l",
+  "variant": "bucket384_share35",
+  "ranking": [
+    "l"
+  ]
+}

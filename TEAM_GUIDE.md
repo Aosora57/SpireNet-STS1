@@ -1,5 +1,7 @@
 # 续训与协作指南
 
+默认下载最新的 452,535,040 步断点。若要恢复上一版，执行 `python scripts/download.py --steps 331678208` 并在下方示例中替换步数。双卡默认模式为 `l`（小写字母 L），即 384 微批次、采样卡最多分担 35% 的训练样本。参考[实测数据](docs/async-452m.md)。
+
 ## 从可核对的结果开始
 
 1. 按 [README](README.md) 安装依赖，编译原生环境，下载完整断点。Linux 使用 Python 3.10、NumPy 2.2.6、PyTorch 2.11.0，训练机上的 PyTorch 构建为 cu128。GPU 训练需要与显卡和驱动匹配的 CUDA 版本。
@@ -12,8 +14,8 @@
 使用固定的 512 个种子复算 A0、A10。两次输出分别写入自己的目录。开发时可把 `--n` 减小为 8。
 
 ```bash
-python -m spire1.evaluate downloads/policy-331678208.pt --panel course --asc 0 --greedy --n 512 --batch 128 --threads 4 --out results/recheck-a0
-python -m spire1.evaluate downloads/policy-331678208.pt --panel course --asc 10 --greedy --n 512 --batch 128 --threads 4 --out results/recheck-a10
+python -m spire1.evaluate downloads/policy-452535040.pt --panel course --asc 0 --greedy --n 512 --batch 128 --threads 4 --out results/recheck-a0
+python -m spire1.evaluate downloads/policy-452535040.pt --panel course --asc 10 --greedy --n 512 --batch 128 --threads 4 --out results/recheck-a10
 ```
 
 `course` 的起始种子是 62,000,000。不要同时打开防僵持采样或第四幕。另选随机种子做外部复核时请记录种子范围，并与开发集结果分开报告。
@@ -21,8 +23,8 @@ python -m spire1.evaluate downloads/policy-331678208.pt --panel course --asc 10 
 ### 单卡和双卡
 
 ```bash
-python scripts/continue_run.py downloads/resume-331678208.pt --run one --gpus 0 --updates 4
-python scripts/continue_run.py downloads/resume-331678208.pt --run two --gpus 0,1 --mode e --updates 4
+python scripts/continue_run.py downloads/resume-452535040.pt --run one --gpus 0 --updates 4
+python scripts/continue_run.py downloads/resume-452535040.pt --run two --gpus 0,1 --mode l --updates 4
 ```
 
 这些编号只用于你被分配的空闲 GPU。公开入口仅选择显式指定的卡，最多两张，依赖 Linux、nvidia-smi、BF16 和 CUDA Graph。每张卡的 PyTorch 分配器限制为 4,096 MiB，驱动上下文另计。启动前检查可用显存至少 15,000 MiB、两次平均利用率低于 75% 且没有其他计算进程。发现新增计算进程或剩余显存低于 10 GiB 时退出让卡，返回码 75。请在资源可用后检查最近完整的 `latest.pt` 再续跑。公开脚本不携带原机器上的临时共享授权。
@@ -53,7 +55,7 @@ $py = ".\.venv\Scripts\python.exe"
 & $py scripts/bootstrap.py --training-only --compiler
 & $py scripts/build_windows.py
 & $py scripts/download.py
-& $py scripts/continue_run.py downloads/resume-331678208.pt --run smoke --updates 1
+& $py scripts/continue_run.py downloads/resume-452535040.pt --run smoke --updates 1
 ```
 
 ### 协作流程
