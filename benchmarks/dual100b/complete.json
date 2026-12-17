@@ -1,0 +1,27 @@
+{
+  "time": 1797486142.7047844,
+  "samples": 231678208,
+  "step": 2977,
+  "target": 331678208,
+  "sha256": "9e2f3509e5471e0b70051c32055d29ad6aeecd1c4e6c90b668259377126a4c87",
+  "winner": "e",
+  "variant": "buffered_io",
+  "ranking": [
+    "e"
+  ],
+  "actual": 331678208,
+  "additional": 100000000,
+  "step_end": 4262,
+  "elapsed_s": 7293.949,
+  "effective_sps": 15305.18,
+  "wall_sps": 13709.99,
+  "peak_mib": [
+    3352,
+    2426
+  ],
+  "episodes": 210193,
+  "truncations": 2,
+  "finish_sha256": "6ae95fab516f3a9a2ffa8b8613456b6ae7f96d81f6537969174199c53b1a9d66",
+  "policy_sha256": "b5bfd1c827b274abb8ffa3aeeb814c306bba0d2c08aeb939c691f94ac39e869d",
+  "end_time": 1797493436.8086414
+}

@@ -1,0 +1,12 @@
+{
+  "time": 1797486142.7047844,
+  "samples": 231678208,
+  "step": 2977,
+  "target": 331678208,
+  "sha256": "9e2f3509e5471e0b70051c32055d29ad6aeecd1c4e6c90b668259377126a4c87",
+  "winner": "e",
+  "variant": "buffered_io",
+  "ranking": [
+    "e"
+  ]
+}

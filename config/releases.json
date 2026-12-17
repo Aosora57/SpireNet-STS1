@@ -1,0 +1,18 @@
+{
+  "331678208": {
+    "tag": "s36-331678208",
+    "step": 4262,
+    "assets": {
+      "policy": {
+        "file": "policy-331678208.pt",
+        "size": 17095394,
+        "sha256": "b5bfd1c827b274abb8ffa3aeeb814c306bba0d2c08aeb939c691f94ac39e869d"
+      },
+      "resume": {
+        "file": "resume-331678208.pt",
+        "size": 68294261,
+        "sha256": "6ae95fab516f3a9a2ffa8b8613456b6ae7f96d81f6537969174199c53b1a9d66"
+      }
+    }
+  }
+}

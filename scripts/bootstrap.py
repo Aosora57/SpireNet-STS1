@@ -1,0 +1,99 @@
+"""Restore pinned open sources and optionally prepare the user's private game copy."""
+
+import argparse, sys, os, hashlib, json, urllib.request, subprocess, tarfile, zipfile, tempfile
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+vendor = root / "vendor"
+vendor.mkdir(exist_ok=True)
+items = json.loads((root / "config/sources.json").read_text("utf8"))
+
+
+def install(name):
+    url, sha, subdir = items[name]
+    path = vendor / name
+    if path.exists():
+        if hashlib.sha256(path.read_bytes()).hexdigest() != sha:
+            raise RuntimeError(f"invalid hash: {path}")
+    else:
+        print("Fetching", name, flush=True)
+        payload = urllib.request.urlopen(url, timeout=180).read()
+        if hashlib.sha256(payload).hexdigest() != sha:
+            raise RuntimeError(f"invalid download: {name}")
+        path.write_bytes(payload)
+    print("OK", name)
+    if not subdir or (vendor / subdir).exists():
+        return
+    with tempfile.TemporaryDirectory(dir=vendor) as temp:
+        if name.endswith(".zip"):
+            with zipfile.ZipFile(path) as z:
+                z.extractall(temp)
+        else:
+            with tarfile.open(path) as t:
+                if any(
+                    m.issym()
+                    or m.islnk()
+                    or ".." in Path(m.name).parts
+                    or m.name.startswith("/")
+                    or ":" in m.name
+                    for m in t
+                ):
+                    raise ValueError("unexpected path in pinned source")
+                if hasattr(tarfile, "data_filter"):
+                    t.extractall(temp, filter="data")
+                else:
+                    t.extractall(temp)
+        (folder,) = Path(temp).iterdir()
+        if not folder.is_dir():
+            raise ValueError("source must have one root")
+        folder.rename(vendor / subdir)
+
+
+def run(*args):
+    subprocess.run([sys.executable, "-X", "utf8", *map(str, args)], cwd=root, check=True)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--training-only", action="store_true", help="Only the three pinned native build inputs")
+    p.add_argument("--reference-weights", action="store_true")
+    p.add_argument("--compiler", action="store_true")
+    p.add_argument("--game", action="store_true")
+    p.add_argument("--steamapps", type=Path, default=Path("C:/Program Files (x86)/Steam/steamapps"))
+    args = p.parse_args()
+    if args.training_only:
+        if args.reference_weights or args.game:
+            p.error("--training-only excludes game and external reference assets")
+        for name in ("engine.tar.gz", "bind.tar.gz", "json.hpp"):
+            install(name)
+        if args.compiler:
+            install("llvm.zip")
+        return
+    for name in items:
+        if name.endswith(".zip") and not args.compiler:
+            continue
+        if name.endswith(".pt") and not args.reference_weights:
+            continue
+        install(name)
+    run("scripts/patch_toolkit.py")
+    if args.game:
+        if os.name != "nt":
+            raise RuntimeError("the official game launcher in this project requires Windows")
+        path = vendor / "toolkit/sts.config.json"
+        cfg = dict(
+            steam_game_dir=(args.steamapps / "common/SlayTheSpire").resolve().as_posix(),
+            steam_workshop_dir=(args.steamapps / "workshop/content/646570").resolve().as_posix(),
+            truth_dir=(root / "steam/sandbox").as_posix(),
+        )
+        if path.exists():
+            old = json.loads(path.read_text("utf8"))
+            if any(old[k] != v for k, v in cfg.items()):
+                raise ValueError(f"Existing path configuration differs. Check {path}")
+        else:
+            path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf8")
+        os.environ["STS_CONFIG"] = str(path)
+        run("vendor/toolkit/scripts/setup_game.py")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,52 @@
+{
+  "engine.tar.gz": [
+    "https://codeload.github.com/bpblakely/sts_lightspeed/tar.gz/f45634933959aa2c8159cf4a7366190fbed3f8d2",
+    "4948f8fa58684c76b139ec66cafa19c47f8caf3703f7a3845b78698711078a8c",
+    "engine"
+  ],
+  "toolkit-pinned.tar.gz": [
+    "https://codeload.github.com/bpblakely/sts-lightspeed-toolkit/tar.gz/f46fed59175646254b284c27e677a9b32ca5b748",
+    "a877f436c1e8f2937655f1607d70fba6bb5b6f1b3cb85a7a3f712acf0841ddce",
+    "toolkit"
+  ],
+  "spire.tar.gz": [
+    "https://codeload.github.com/YuuLuo/spirenet/tar.gz/192d5c650e8156481db515c67fc5fa182e6c7a13",
+    "57373d1088776f47e8f7a56a13bf37fa0382d4ef8447ac3a79f59ac3acbf3345",
+    "spire"
+  ],
+  "bind.tar.gz": [
+    "https://codeload.github.com/pybind/pybind11/tar.gz/787d2c88cafa4d07fb38c9519c485a86323cfcf4",
+    "b45eaa9a2d2155bb0dc965744c8fd35646b9d8b17ca927ade7bfd564e8d5ce1d",
+    "bind"
+  ],
+  "json.hpp": [
+    "https://raw.githubusercontent.com/nlohmann/json/0b345b20c888f7dc8888485768e4bf9a6be29de0/single_include/nlohmann/json.hpp",
+    "10fd207ad0b4ad823a6fec69a4764d564a24692e617b893dd6d789c8273d47d6",
+    null
+  ],
+  "embeddings.parquet": [
+    "https://huggingface.co/datasets/t22000t/slay-the-spire-1-card-embeddings/resolve/ebd9491c6a47a988e592ff7f1df9e4cee2052282/embeddings.parquet",
+    "6b86c0c725471a4e7e39cc67977e4f6ee7a1d9c134dcee3712daf85ca3e88e1c",
+    null
+  ],
+  "llvm.zip": [
+    "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip",
+    "3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797",
+    "llvm"
+  ],
+  "ironclad-4m-ema.pt": [
+    "https://github.com/YuuLuo/spirenet/releases/download/v2.0/ironclad-4m-ema.pt",
+    "843acad778268cac5f5c5afe5c0c412d9ae7fd4c30ac6397b58d4082a114fc17",
+    null
+  ],
+  "IRONCLAD-S49-v41954-ema.pt": [
+    "https://github.com/YuuLuo/spirenet/releases/download/v2.1/IRONCLAD-S49-v41954-ema.pt",
+    "7834cb9f99c75aaee9eb7b919f4fcf1b2ed443b529907e9d014df23ee33fc686",
+    null
+  ],
+  "IRONCLAD-s49r4-h18-v97070-ema.pt": [
+    "https://github.com/YuuLuo/spirenet/releases/download/v2.2/IRONCLAD-s49r4-h18-v97070-ema.pt",
+    "c79ee4cafc1fa5939378eabb4855670184c4fb885fea640bbd6e367475a60222",
+    null
+  ]
+}
