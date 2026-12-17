@@ -1,0 +1,22 @@
+{
+  "samples": 100000000,
+  "updates": 1285,
+  "optimizer_steps": 12818,
+  "wall_sps": 24320.2,
+  "elapsed_seconds": 4111.813,
+  "active_sps": 25674.02,
+  "median_learning_s": 2.2064,
+  "median_collection_s": 2.3904,
+  "memory_mib": [
+    3158,
+    4050
+  ],
+  "attempts": 15,
+  "completed_slices": 15,
+  "active_yields": 0,
+  "launch_waits": 0,
+  "variants": [
+    "l"
+  ],
+  "invalid_numeric_values": 0
+}

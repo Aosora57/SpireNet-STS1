@@ -40,13 +40,25 @@ def verify(folder):
         print(f"A{key}  {x['wins']}/512 -> {y['wins']}/512  {x['floor']:.2f} -> {y['floor']:.2f}")
     if (folder / "summary.json").is_file():
         speed = read("summary.json")
-        for key, group in speed["groups"].items():
-            trials = [t for t in speed["trials"] if t["tag"].startswith(key)]
-            assert len(trials) == 2
-            n = (speed["n"] - speed["warm"]) * 304 * 256
-            assert abs(2 * n / sum(t["sec"] for t in trials) - group["sps"]) < 0.02
-            assert all(max(t["peak"]) <= 4096 for t in trials)
-        assert speed["ranking"][0] == start["winner"]
+        for stage in (speed, speed["finalists"]):
+            for key, group in stage["groups"].items():
+                trials = [t for t in stage["trials"] if t["tag"].startswith(key)]
+                assert len(trials) == 2
+                assert all(
+                    t["updates"] == stage["n"] and t["optimizer_steps"] == stage["n"] * 10 for t in trials
+                )
+                timed = stage["n"] - stage["warm"]
+                sec = sum(t["sec"] for t in trials) / 2
+                wall = sum(t["wall_s"] for t in trials) / 2
+                estimate = wall + (96 - stage["n"]) * sec / timed
+                assert abs(timed * 304 * 256 / sec - group.get("warm_sps", group.get("sps"))) < 0.1
+                assert abs(stage["n"] * 304 * 256 / wall - group["full_sps"]) < 0.1
+                assert abs(96 * 304 * 256 / estimate - group["estimated_sps_96"]) < 0.1
+                assert all(max(t["peak"]) <= 4096 for t in trials)
+        long = speed["finalists"]["groups"]
+        assert (
+            speed["ranking"][0] == start["winner"] == max(long, key=lambda k: long[k]["estimated_sps_96"])
+        )
         print("Selected recipe", start["winner"])
 
 

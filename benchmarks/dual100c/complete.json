@@ -1,0 +1,27 @@
+{
+  "time": 1797497505.4543755,
+  "samples": 352535040,
+  "step": 4530,
+  "target": 452535040,
+  "sha256": "91efd0bc58a01ad8e58b77f3fc69030c79dc47fd79215628fe3e0ebfa28e0e6a",
+  "winner": "l",
+  "variant": "bucket384_share35",
+  "ranking": [
+    "l"
+  ],
+  "actual": 452535040,
+  "additional": 100000000,
+  "step_end": 5815,
+  "elapsed_s": 4111.813,
+  "effective_sps": 25674.02,
+  "wall_sps": 24320.17,
+  "peak_mib": [
+    3158,
+    4050
+  ],
+  "episodes": 210690,
+  "truncations": 1,
+  "finish_sha256": "b9db295b71aa768701ba6ea445a13dd73bbdeaf897a753eae5b6c2e7f4e83dea",
+  "policy_sha256": "5229b43cbd73bd702dd1f27f2af464cbe659fa81da79b5df0982faf3ec0899bd",
+  "end_time": 1797501617.4205964
+}

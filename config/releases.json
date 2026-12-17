@@ -14,5 +14,21 @@
         "sha256": "6ae95fab516f3a9a2ffa8b8613456b6ae7f96d81f6537969174199c53b1a9d66"
       }
     }
+  },
+  "452535040": {
+    "tag": "s36-452535040",
+    "step": 5815,
+    "assets": {
+      "policy": {
+        "file": "policy-452535040.pt",
+        "size": 17095394,
+        "sha256": "5229b43cbd73bd702dd1f27f2af464cbe659fa81da79b5df0982faf3ec0899bd"
+      },
+      "resume": {
+        "file": "resume-452535040.pt",
+        "size": 68294261,
+        "sha256": "b9db295b71aa768701ba6ea445a13dd73bbdeaf897a753eae5b6c2e7f4e83dea"
+      }
+    }
   }
 }

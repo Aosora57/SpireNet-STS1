@@ -1,0 +1,84 @@
+{
+  "start": 352535040,
+  "end": 452535040,
+  "seed": 62000000,
+  "n": 512,
+  "ascensions": {
+    "0": {
+      "before": {
+        "wins": 170,
+        "rate": 0.33203125,
+        "floor": 43.75,
+        "best": 51,
+        "act2": 490,
+        "act3": 371,
+        "cuts": 0,
+        "steps": 309460
+      },
+      "after": {
+        "wins": 205,
+        "rate": 0.400390625,
+        "floor": 44.373046875,
+        "best": 51,
+        "act2": 484,
+        "act3": 390,
+        "cuts": 0,
+        "steps": 317965
+      },
+      "delta": {
+        "mean_floor": 0.623046875,
+        "win_pp": 6.8359375,
+        "win_pp_bootstrap95": [
+          2.1484375,
+          11.5234375
+        ],
+        "floor_bootstrap95": [
+          -0.37114257812499996,
+          1.607421875
+        ],
+        "higher": 169,
+        "equal": 216,
+        "lower": 127,
+        "discordant_wins": 159
+      }
+    },
+    "10": {
+      "before": {
+        "wins": 35,
+        "rate": 0.068359375,
+        "floor": 31.96875,
+        "best": 51,
+        "act2": 413,
+        "act3": 158,
+        "cuts": 0,
+        "steps": 221475
+      },
+      "after": {
+        "wins": 46,
+        "rate": 0.08984375,
+        "floor": 32.1875,
+        "best": 51,
+        "act2": 398,
+        "act3": 175,
+        "cuts": 0,
+        "steps": 229679
+      },
+      "delta": {
+        "mean_floor": 0.21875,
+        "win_pp": 2.1484375,
+        "win_pp_bootstrap95": [
+          -0.5859375,
+          4.8828125
+        ],
+        "floor_bootstrap95": [
+          -0.90625,
+          1.3242675781249993
+        ],
+        "higher": 181,
+        "equal": 184,
+        "lower": 147,
+        "discordant_wins": 51
+      }
+    }
+  }
+}

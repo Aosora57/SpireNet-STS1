@@ -57,7 +57,7 @@ def recipe(gpus, mode):
         "--packed-save",
         "--profile-rollout",
         "--micro",
-        "512" if mode in ("m","n") else "384" if mode in ("i", "l") else "256",
+        "512" if mode in ("m", "n") else "384" if mode in ("i", "l") else "256",
     ]
     if mode != "e":
         args += ["--bucket-step"]
@@ -75,7 +75,7 @@ def main():
     p.add_argument(
         "--gpus", help="One or two assigned Linux GPU indices, e.g. 0,1. Default is a CPU smoke test."
     )
-    p.add_argument("--mode", choices=list("ehijklmn"), default="e", help="Two-GPU recipe, see TEAM_GUIDE.md")
+    p.add_argument("--mode", choices=list("ehijklmn"), help="Two-GPU recipe, default l. See TEAM_GUIDE.md")
     a = p.parse_args()
     if a.updates < 1 or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", a.run):
         p.error("Use a simple run name and a positive update count")
@@ -90,6 +90,8 @@ def main():
         gpus = [int(i) for i in a.gpus.split(",")]
         if len(set(gpus)) != len(gpus):
             p.error("Duplicate device")
+    if a.mode is None:
+        a.mode = "l" if len(gpus) == 2 else "e"
     if a.mode != "e" and len(gpus) != 2:
         p.error("Two GPUs are required for the bucketed modes")
     os.environ["CUDA_VISIBLE_DEVICES"] = ""
