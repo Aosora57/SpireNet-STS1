@@ -1,6 +1,6 @@
 "use strict";
 const el = id => document.getElementById(id);
-const {panels, floors} = JSON.parse(el("data").textContent);
+const {panels, floors, prompts} = JSON.parse(el("data").textContent);
 const models = Object.keys(panels);
 let english = false;
 const wording = (zh, en) => english ? en : zh;
@@ -134,9 +134,38 @@ const links = [...document.querySelectorAll("[data-path]")].map(node => [node, n
 const descriptions = [...document.querySelectorAll("[data-aria]")].map(node => [node, node.getAttribute("aria-label")]);
 const meta = document.querySelector('meta[name="description"]');
 const originalDescription = meta.content;
+const copyButtons = document.querySelectorAll("[data-copy]");
+copyButtons.forEach(button => {
+  const field = el(button.dataset.copy + "-text");
+  const message = button.parentElement.querySelector(".feedback");
+  button.onclick = async () => {
+    const content = field.value;
+    try {
+      await navigator.clipboard.writeText(content);
+      if (field.value === content) {
+        message.textContent = wording("已复制，请粘贴给 AI 助手。", "Copied. Paste into your AI assistant.");
+      }
+    } catch {
+      // Local files and permission-restricted browsers may not have clipboard access.
+      if (field.value !== content) return;
+      field.closest("details").open = true;
+      field.focus();
+      field.select();
+      message.textContent = wording(
+        "无法自动复制。请按 Ctrl+C、⌘C 或长按复制选中文本。",
+        "Copy the selected text with Ctrl+C, ⌘C or a long press."
+      );
+    }
+  };
+});
 function switchLanguage(lang, remember = false) {
   english = lang === "en";
   document.documentElement.lang = english ? "en" : "zh-CN";
+  copyButtons.forEach(button => {
+    const key = button.dataset.copy;
+    el(key + "-text").value = prompts[lang][key];
+    button.parentElement.querySelector(".feedback").textContent = "";
+  });
   translations.forEach(([node, zh]) => node.textContent = wording(zh, node.dataset.en));
   descriptions.forEach(([node, zh]) => node.setAttribute("aria-label", wording(zh, node.dataset.aria)));
   links.forEach(([node, zh]) => node.href = wording(zh, "https://github.com/ahzyang/SpireNet-STS1/blob/main/" + node.dataset.path));

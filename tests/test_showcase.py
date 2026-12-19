@@ -12,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from scripts import demo_runtime, download, play, verify_results
+from scripts import build_showcase, demo_runtime, download, play, verify_results
 
 
 class ShowcaseTest(unittest.TestCase):
@@ -37,6 +37,48 @@ class ShowcaseTest(unittest.TestCase):
             "--steps", "4000093568", "--asc", "17", "--seed", "random", "--download",
             "--lang", "en", "--watch", "--speed", "2",
         ])
+
+    def test_setup_prompts_separate_game_from_simulation(self):
+        prompts = build_showcase.read_prompts()
+        self.assertEqual(set(prompts), {"zh", "en"})
+        for lang, agent in (("zh", "AGENTS.zh-CN.md"), ("en", "AGENTS.md")):
+            setup, steam = (prompts[lang][mode] for mode in ("setup", "steam"))
+            for text in ("SpireNet-STS1/releases/latest", "SHA256SUMS.txt", "SpireNet-Windows-x64.zip",
+                         agent, "setup-windows.cmd --no-pause", "bash setup-linux.sh",
+                         "--asc 10 --seed 62000000 --json", "episode"):
+                self.assertIn(text, setup)
+            self.assertNotIn("--game", setup)
+            self.assertNotIn("--watch", setup + steam)
+            for text in ("ModTheSpire", "BaseMod", "--bridge --game --steamapps", "--protocol"):
+                self.assertIn(text, steam)
+
+    def test_keyboard_help_returns_to_menu_without_starting_anything(self):
+        with (
+            patch("builtins.input", side_effect=["6", "5", "6", "0"]),
+            patch.object(play, "main") as start,
+            patch.object(play.subprocess, "call") as process,
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            self.assertEqual(play.menu(), 0)
+        start.assert_not_called()
+        process.assert_not_called()
+        for text in ("无需游戏", "AI 下一步", "F6", "F7", "ModTheSpire", "BaseMod", "card rewards"):
+            self.assertIn(text, output.getvalue())
+
+    @unittest.skipUnless(sys.platform == "win32", "Steam setup uses Windows")
+    def test_missing_game_is_reported_before_bridge_downloads(self):
+        if " " in str(play.ROOT) or " " in sys.executable:
+            self.skipTest("Bridge paths with spaces are rejected before the library check")
+        with tempfile.TemporaryDirectory() as folder:
+            result = subprocess.run(
+                [sys.executable, "-X", "utf8", "scripts/bootstrap.py", "--bridge", "--game",
+                 "--steamapps", folder],
+                cwd=play.ROOT, capture_output=True, encoding="utf8", timeout=15,
+            )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("desktop-1.0.jar", result.stderr)
+        self.assertNotIn("Fetching", result.stdout)
+        self.assertNotIn("OK toolkit", result.stdout)
 
     def test_panels(self):
         panels = verify_results.verify_ironclad()

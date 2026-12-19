@@ -4,6 +4,17 @@
 
 请在项目根目录执行命令。默认任务是在 CPU 上模拟《杀戮尖塔》一代的铁甲战士三幕对局，无需游戏本体、Steam、API 密钥、GPU 或服务器。先看任务目标，再选择入口。
 
+## 从下载开始
+
+[网页一键复制](https://ahzyang.github.io/SpireNet-STS1/?lang=zh#agent) · [在 README 复制两段提示词](README.md#ai-setup)。第一段负责 CPU 模拟。只有用户明确需要配置 Steam 实战，才使用第二段。仅有聊天能力时，告知无法直接操作用户电脑，并给出具体命令。
+
+1. 确认系统、处理器架构和本地权限。从[最新稳定版](https://github.com/ahzyang/SpireNet-STS1/releases/latest)确定本次使用的标签。复用已核验的同版环境，或选择无空格、可写的新目录，保留旧环境与结果。
+2. Windows x64 下载同一标签的 `SpireNet-Windows-x64.zip` 和 `SHA256SUMS.txt`，将 `(Get-FileHash .\SpireNet-Windows-x64.zip -Algorithm SHA256).Hash` 与清单中**完整文件名匹配**的那一行比对。条目缺失、重复或摘要不一致时停止。通过后完整解压，进入含 `SpireNet.cmd` 和 `REVISION.txt` 的目录。Linux x86-64 解压该标签的源码或克隆该标签。
+3. 依赖只装入项目环境。若需准备便携 uv，仅为当前进程临时添加其目录到 PATH。缺系统组件时说明情况，不擅自改全局环境。其他平台提供[浏览器复盘](https://ahzyang.github.io/SpireNet-STS1/?lang=zh#run)。
+4. 按下方对应平台的命令执行。检查退出码和 JSON，实际读取 `results/demo/` 下 `episode` 指向的文件，核对种子及模型。报告安装路径、版本、状态、楼层、决策数和记录路径，并给出 `--seed random` 的复用命令。
+
+CPU 模拟没有游戏画面。仅 [Windows 实战](docs/windows.md#steam)需要完整 Steam 游戏和两个创意工坊模组。输入菜单 `6` 可查看[快捷键演练](docs/windows.md#controls)，不会启动游戏。
+
 ## 只看结果或构建网页
 
 - **核对公开结果**　执行 `python scripts/verify_results.py`。Python 3.10 及以上的标准库即可。脚本从逐局记录重新统计结果，不加载模型。

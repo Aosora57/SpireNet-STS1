@@ -67,15 +67,7 @@ def main():
         return
     if args.bridge and (args.reference_weights or args.compiler):
         p.error("--bridge expects an existing native build")
-    for name in items:
-        if args.bridge and name != "toolkit-pinned.tar.gz":
-            continue
-        if name.endswith(".zip") and not args.compiler:
-            continue
-        if name.endswith(".pt") and not args.reference_weights:
-            continue
-        install(name)
-    run("scripts/patch_toolkit.py")
+    # Check local prerequisites before downloading anything for live playback.
     if args.game:
         if os.name != "nt":
             raise RuntimeError("the official game launcher in this project requires Windows")
@@ -96,6 +88,16 @@ def main():
                       workshop / "1605833019/BaseMod.jar"):
             if not entry.is_file():
                 p.error(f"Missing {entry}. Check the Steam library and Workshop subscriptions before setup.")
+    for name in items:
+        if args.bridge and name != "toolkit-pinned.tar.gz":
+            continue
+        if name.endswith(".zip") and not args.compiler:
+            continue
+        if name.endswith(".pt") and not args.reference_weights:
+            continue
+        install(name)
+    run("scripts/patch_toolkit.py")
+    if args.game:
         if path.exists():
             old = json.loads(path.read_text("utf8"))
             if any(old[k] != v for k, v in cfg.items()):

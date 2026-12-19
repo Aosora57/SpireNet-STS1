@@ -2,12 +2,28 @@
 
 import base64
 import json
+import re
 from string import Template
 
 if __package__:
     from .verify_results import ROOT, verify_ironclad
 else:
     from verify_results import ROOT, verify_ironclad
+
+
+def read_prompts():
+    """Use the two README copy blocks verbatim in the site and offline viewer."""
+    prompts = {}
+    for lang, name in (("zh", "README.md"), ("en", "README.en.md")):
+        blocks = re.findall(
+            r"<!-- prompt:(\w+) -->\n```text\n(.*?)\n```",
+            (ROOT / name).read_text("utf8"),
+            flags=re.DOTALL,
+        )
+        if [key for key, _ in blocks] != ["setup", "steam"] or not all(v.strip() for _, v in blocks):
+            raise ValueError(f"Expected one setup prompt and one Steam prompt in {name}")
+        prompts[lang] = dict(blocks)
+    return prompts
 
 
 def build():
@@ -28,7 +44,9 @@ def build():
     ):
         raise ValueError("Unexpected Steam summary")
     payload = json.dumps(
-        {"panels": data, "floors": steam["floors"]}, ensure_ascii=False, separators=(",", ":")
+        {"panels": data, "floors": steam["floors"], "prompts": read_prompts()},
+        ensure_ascii=False,
+        separators=(",", ":"),
     )
     markup = Template((source / "index.html").read_text("utf8")).substitute(
         style=(source / "style.css").read_text("utf8"),

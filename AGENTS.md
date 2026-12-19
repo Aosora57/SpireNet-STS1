@@ -4,6 +4,17 @@
 
 Run commands from the repository root. The default task is a local CPU simulation of the Ironclad in Slay the Spire 1. No API keys, game installation, Steam, GPU allocation or server access are needed.
 
+## Before downloading
+
+[Copy the setup prompt](https://ahzyang.github.io/SpireNet-STS1/?lang=en#agent) or [open both prompts in the README](README.en.md#ai-setup). The first runs a CPU simulation. Only use the second when the user asks to configure Steam playback. A chat-only assistant should give instructions and disclose that it cannot install anything locally.
+
+1. Check OS, architecture and access to the user's machine. [Resolve one stable release](https://github.com/ahzyang/SpireNet-STS1/releases/latest) for the entire install. Keep previous files intact. If the version is already installed and verified, reuse it. Otherwise choose a new writable directory without spaces.
+2. On Windows x64 download `SpireNet-Windows-x64.zip` and `SHA256SUMS.txt` from that tag. Compare `(Get-FileHash .\SpireNet-Windows-x64.zip -Algorithm SHA256).Hash` with the **exact ZIP filename** in the manifest. Stop if the entry is missing, duplicated or mismatched. Extract and enter the folder with `SpireNet.cmd` and `REVISION.txt`. On Linux x86-64 extract that tag's source or clone that tag.
+3. Keep dependencies in the project environment. If a local uv executable is needed, put its directory on PATH for this process only. Report missing system tools before system-wide changes. On unsupported platforms offer the [browser replay](https://ahzyang.github.io/SpireNet-STS1/?lang=en#run).
+4. Run the matching commands below. Check exit codes, parse the result, then open the new `episode` under `results/demo/`. Check the seed and policy against the request. Report the installation path, version, status, floor, decisions and file path. Give a repeat command with `--seed random`.
+
+The CPU run has no game window. The optional [Windows game mode](docs/windows.en.md#steam) requires the full Steam game and two Workshop mods. Option 6 shows a [keyboard walkthrough](docs/windows.en.md#controls) without opening the game.
+
 ## Pick the smallest entry point
 
 - **Inspect results only** with `python scripts/verify_results.py`. Python 3.10+ standard library is sufficient. This recomputes aggregate metrics from the published rows without loading any model.

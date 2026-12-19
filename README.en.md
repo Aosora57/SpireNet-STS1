@@ -2,19 +2,58 @@
 
 # SpireNet-STS1 · Slay the Spire AI
 
-[中文](README.md) · [Interactive results](https://ahzyang.github.io/SpireNet-STS1/?lang=en) · [Download weights](https://github.com/ahzyang/SpireNet-STS1/releases/tag/ironclad-4m-20261220) · [Agent instructions](AGENTS.md)
+> **You can use SpireNet without the game.** The browser replay, CPU simulation (option 1) and results audit (option 2) need neither the game nor Steam. Simulation produces a text summary and a file.
+>
+> **Want to see the agent play in a game window?** Only Windows live playback (3 → 4) requires your own full Steam installation of Slay the Spire 1 V2.3.4, ModTheSpire and BaseMod. Downloads exclude the game and mods. [Prerequisites and controls](docs/windows.en.md#steam)
+
+**[Copy the AI setup prompt](https://ahzyang.github.io/SpireNet-STS1/?lang=en#agent) · [Interactive results](https://ahzyang.github.io/SpireNet-STS1/?lang=en) · [Manual setup](#quickstart) · [Agent guide](AGENTS.md) · [中文](README.md)**
 
 One 4.26M-parameter Transformer plays the Ironclad in the **original Slay the Spire**. It picks routes, handles events, shops and campfires, drafts cards and plays combat. The default demo uses a local CPU. No Steam installation, API key or GPU is needed for simulation.
 
 Download a 17 MB policy, [inspect paired seeds](https://ahzyang.github.io/SpireNet-STS1/?lang=en#compare), [export moves](benchmarks/ironclad/README.en.md) or [resume PPO training from an earlier checkpoint](TEAM_GUIDE.en.md). After checkpoint selection, the policy won **109 of 128** three-act A10 simulations on a separate set of seeds.
 
+<a id="ai-setup"></a>
+
+## Set up with an AI assistant
+
+**[Open the setup page](https://ahzyang.github.io/SpireNet-STS1/?lang=en#agent)**, click **Copy setup prompt** and paste it into an agent with internet, local file and terminal access. A chat-only assistant can walk you through the steps. Setup needs internet. Simulation needs no game, GPU or API key.
+
+<details>
+<summary><b>Copy on GitHub</b> · Download, prepare the environment and verify one run</summary>
+
+<!-- prompt:setup -->
+```text
+Install https://github.com/ahzyang/SpireNet-STS1 on my computer and run one CPU simulation. No game is required. Check my OS, architecture, writable location and existing environment. If you lack access to my local terminal, say so and give me commands instead of claiming success.
+1. Resolve the latest stable tag at https://github.com/ahzyang/SpireNet-STS1/releases/latest. Use a fresh path without spaces. Keep old environments, models and results intact. Reuse a verified working installation of the same version if available. Read AGENTS.md for that version.
+2. On Windows x64 download SpireNet-Windows-x64.zip and SHA256SUMS.txt from that same release. Match the ZIP's SHA-256 before extracting all files. Check for uv or 64-bit Python 3.12. From the folder containing SpireNet.cmd run .\setup-windows.cmd --no-pause then .\SpireNet.cmd --asc 10 --seed 62000000 --json.
+3. On Linux x86-64 use that tag's source archive. Check for g++, OpenMP and either uv or Python 3.10 with development headers and venv. From the root run bash setup-linux.sh then .venv/bin/python scripts/play.py --asc 10 --seed 62000000 --json. On other systems explain the limits and link to https://ahzyang.github.io/SpireNet-STS1/?lang=en instead.
+4. Follow only the matching platform steps. Use the project .venv for dependencies. If needed, get a project-local copy of uv from its official source. Leave global settings and Steam alone. Do not train. Stop and explain failed checks, command errors or any need for administrator access.
+5. Parse JSON only on success and verify the file named by episode is readable. Report version, install folder, status, floor, decisions, record path and the command to run another random seed. A loss is valid. Flag truncated runs.
+```
+
+</details>
+
+<details>
+<summary><b>Optional follow-up</b> · Configure the game after a successful simulation</summary>
+
+<!-- prompt:steam -->
+```text
+I have run a CPU simulation of https://github.com/ahzyang/SpireNet-STS1 on Windows x64. Follow docs/windows.en.md in my existing project to set up optional Steam playback without launching the game. If you lack access to my local terminal, give me steps.
+Check that the project and Python paths have no spaces. Verify that the full Steam version of Slay the Spire 1 V2.3.4, ModTheSpire and BaseMod are installed in the same library. Report missing items or ask for the steamapps path if needed. Do not buy or download the game, subscribe to mods, or change my original game or saves. Preserve any existing sandbox or conflicting configuration and explain what you found.
+Once ready, from the project root run .\.venv\Scripts\python.exe scripts/bootstrap.py --bridge --game --steamapps "full path to steamapps" with the actual path to create a separate test copy. On success run .\SpireNet.cmd --protocol --seed 277343935992060 --asc 10 to check offline commands. Stop on error. Report the result and configuration path. Explain menu option 4 and F1 through F7. An offline check does not establish that the live game works.
+```
+
+</details>
+
+After verification, `episode` points to your new run record. See [Steam setup](docs/windows.en.md#steam), [the keyboard walkthrough](docs/windows.en.md#controls) and [the full agent guide](AGENTS.md).
+
 <a id="quickstart"></a>
 
 ## Try one run
 
-[Download and extract the ZIP](https://github.com/ahzyang/SpireNet-STS1/archive/refs/tags/ironclad-4m-20261220.zip) or clone the repository. Run the following from the project root. Setup needs network access to install pinned dependencies, compile the simulator and verify the policy.
+[Download and extract the ZIP](https://github.com/ahzyang/SpireNet-STS1/archive/refs/tags/ironclad-4m-20261220.1.zip) or clone the repository. Run the following from the project root. Setup needs network access to install pinned dependencies, compile the simulator and verify the policy.
 
-**Windows x64** with [uv](https://docs.astral.sh/uv/getting-started/installation/) or CPython 3.12. The [Windows bundle](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261220/SpireNet-Windows-x64.zip) includes the compiled simulator and featured policy, so only the Python environment needs setup. Double-click `SpireNet.cmd` for the Chinese menu, or use PowerShell for a non-interactive run.
+**Windows x64** with [uv](https://docs.astral.sh/uv/getting-started/installation/) or CPython 3.12. The [Windows bundle](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261220.1/SpireNet-Windows-x64.zip) includes the compiled simulator and featured policy, so only the Python environment needs setup. Double-click `SpireNet.cmd` for the Chinese menu, or use PowerShell for a non-interactive run.
 
 ```powershell
 .\setup-windows.cmd --no-pause
@@ -30,7 +69,7 @@ bash setup-linux.sh
 
 The JSON field `episode` points to the route, card choices and action history in `results/demo/`. Use `--seed random` for another game. Exit code 0 means the simulation finished. The `status` field reports `won`, `lost` or `truncated`.
 
-To use the interactive Windows menu, double-click `SpireNet.cmd` and enter `5` to switch to English. For optional Steam playback, choose 3 to set up a separate copy, then 4 to play. With the game focused, F1–F4 change speed, F5 pauses or resumes, F6 advances a single command and F7 toggles a pause at card rewards. The game overlay uses Simplified Chinese. [Windows setup and troubleshooting](docs/windows.en.md)
+To use the interactive Windows menu, double-click `SpireNet.cmd` and enter `5` to switch to English. Press `6` for the keyboard walkthrough. For optional Steam playback, choose 3 to set up a separate copy, then 4 to play. With the game focused, F1–F4 change speed, F5 pauses or resumes, F6 advances a single command and F7 toggles a pause at card rewards. The game overlay uses Simplified Chinese. [Windows setup and troubleshooting](docs/windows.en.md)
 
 ## Results and limits
 

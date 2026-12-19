@@ -53,24 +53,54 @@ def ask(label, choices, default, en=False):
         print("Please enter a valid number." if en else "输入超出范围，请重试。")
 
 
+def controls(en):
+    if en:
+        print("""
+  Steam playback only · Focus the game window during play. Tap and release each key.
+  F1 / F2 / F3 / F4   Target 1x / 2x / 3x / 4x speed
+  F5   Pause or resume. Look for the next command in the title bar or terminal.
+  F6   Send one command and pause on its reply. This can be just a confirmation.
+  F7   Toggle automatic pauses at card rewards. Starts off each run.
+  Try F1, then F7. At a card reward, read the preview, tap F6, then F5.
+  F7 stays on until toggled off. Use F3 for 3x. The game text is in Chinese.
+  Drag the border to resize. Window position and size are remembered.
+  More help in docs/windows.en.md""")
+    else:
+        print("""
+  仅用于 Steam 实战 · 进入对局，聚焦游戏窗口，每次轻按后松开。
+  F1 / F2 / F3 / F4   切换 1 / 2 / 3 / 4 倍目标速度
+  F5   暂停或继续。有待发指令时，在标题栏或终端看 AI 下一步。
+  F6   执行一条指令，收到回执后暂停。一步可能只是确认。
+  F7   开关奖励选牌自动暂停。每局开始时默认关闭。
+  先按 F1，再按 F7。到选牌处读预览，按 F6 看一步，按 F5 继续。
+  再按 F7 才会关闭选牌暂停。F3 回到 3 倍。拖动边框可调整窗口，大小和位置会保留。
+  详见 docs/windows.md""")
+
+
 def menu():
     en = False
     while True:
         if en:
             print("\n  SpireNet  /  Slay the Spire  /  Ironclad\n")
-            print("  1   Simulate a run on CPU. No Steam required.")
+            print("  1   CPU simulation with a text report. No game or Steam required.")
             print("  2   Audit published results without running a model.")
+            print("\n  3 and 4 require Slay the Spire 1 V2.3.4 on Steam, ModTheSpire and BaseMod.")
             print("  3   Set up a separate copy for Steam playback.")
             print("  4   Watch in Steam. Finish 3, keep Steam open and close the regular game.")
         else:
             print("\n  SpireNet  /  杀戮尖塔一代  /  铁甲战士\n")
-            print("  1   在 CPU 上模拟一局 · 无需 Steam")
+            print("  1   CPU 模拟一局 · 输出文字与记录，无需游戏或 Steam")
             print("  2   核对公开评测数据 · 不运行模型")
+            print("\n  菜单 3、4 需自备完整 Steam 一代 V2.3.4、ModTheSpire 和 BaseMod。")
             print("  3   配置 Steam 实战 · 创建独立游戏副本")
             print("  4   运行 Steam 实战 · 请先完成 3，保持 Steam 运行并关闭普通游戏")
-        print("  5   中文 / English")
+        print("\n  5   中文 / English")
+        print("  6   F1–F7 and playback tips" if en else "  6   演示快捷键 F1–F7 与操作示例")
         print("  0   Exit\n" if en else "  0   退出\n")
-        mode = ask("Choose an option" if en else "选择功能", range(6), 1, en)
+        mode = ask("Choose an option" if en else "选择功能", range(7), 1, en)
+        if mode == 6:
+            controls(en)
+            continue
         if mode != 5:
             break
         en = not en
@@ -79,6 +109,10 @@ def menu():
     if mode == 2:
         return subprocess.call([sys.executable, "scripts/verify_results.py"], cwd=ROOT)
     if mode == 3:
+        if en:
+            print("Use the library with both the game and mods. Keep personal saves out of steam/sandbox/.")
+        else:
+            print("请选择同时安装游戏和两个模组的库。测试档会重置，请勿把个人存档放进 steam/sandbox/。")
         label = "Full path to steamapps, Enter for default" if en else "Steam 库中的 steamapps 完整路径，回车使用默认库"
         folder = input(label + " > ").strip().strip('"')
         cmd = [sys.executable, "scripts/bootstrap.py", "--bridge", "--game"]
@@ -98,10 +132,7 @@ def menu():
     if en:
         args.extend(["--lang", "en"])
     if mode == 4:
-        if en:
-            print("Chinese overlay. F1–F4 speed, F5 pause or resume, F6 step, F7 pause on card rewards.")
-        else:
-            print("F1–F4 调速，F5 暂停或继续，F6 单步，F7 切换奖励选牌暂停。")
+        controls(en)
         speed = ask("Initial speed 1–4" if en else "初始实战速度 1–4", range(1, 5), 3, en)
         args.extend(["--watch", "--speed", str(speed)])
     return main(args)
@@ -207,7 +238,12 @@ def main(argv=None):
     if argv == ["menu"] or (argv is None and sys.argv[1:] == ["menu"]):
         return menu()
     releases = manifest()
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(
+        description="Local CPU simulation with a text or JSON report. No game or Steam required.",
+        epilog="Only --watch requires Steam Slay the Spire 1 V2.3.4, ModTheSpire and BaseMod. "
+        "Focus the game. F1-F4 set speed, F5 pauses/resumes, F6 steps, F7 toggles card-reward pauses. "
+        "See docs/windows.en.md or docs/windows.md.",
+    )
     p.add_argument("--lang", choices=("zh", "en"), default="zh", help="Language of the simulation summary")
     p.add_argument("--steps", choices=sorted(releases, key=int), help="Default: featured policy")
     p.add_argument("--asc", type=int, choices=range(21), default=10)
