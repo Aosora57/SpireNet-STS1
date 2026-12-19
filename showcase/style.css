@@ -1,0 +1,66 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#09151f;--rule:#2a414c;--paper:#fff0d5;--muted:#b3c7ce;--gold:#fac36e;--mint:#60c4b3;--red:#ef8269;--grey:#567080}
+body{margin:0 auto;max-width:1180px;padding:0 clamp(16px,4vw,58px);background:var(--bg);color:var(--paper);font:16px/1.72 system-ui,"Microsoft YaHei",sans-serif}
+nav,.intro,.line,footer,.links,#legend{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+nav{padding:22px 0;font-size:14px;gap:clamp(10px,3vw,38px)}
+strong,small,.tag,.axis{font-family:Consolas,monospace;letter-spacing:1px;color:var(--gold)}
+nav strong{margin-right:auto}
+a{color:var(--gold);text-decoration:none}
+nav a{color:var(--muted)}
+a:hover{text-decoration:underline}
+header img,svg,input{display:block;width:100%;height:auto}
+header img{border-radius:12px;border:1px solid var(--rule)}
+.intro{padding:30px 0}
+h1,h2,p{margin:0}
+h1,h2{font-size:clamp(22px,3vw,32px);line-height:1.45;letter-spacing:.02em}
+p{color:var(--muted);margin-top:8px}
+b{color:var(--paper)}
+.cta{display:inline-block;border-radius:6px;background:var(--gold);color:var(--bg);font-weight:bold;padding:10px 21px}
+section{padding:40px 0 45px;border-top:1px solid var(--rule)}
+small{display:block;letter-spacing:.14em;margin-bottom:12px;font-size:13px}
+button{font:inherit;font-size:14px;font-weight:600;color:var(--muted);background:transparent;border-radius:6px;border:1px solid var(--rule);padding:6px 11px;cursor:pointer}
+button:hover{color:white;border-color:var(--mint)}
+button[aria-pressed=true]{background:#254646;color:#99f2db;border-color:#60c4b3}
+.group{display:flex;gap:8px}
+.panel{background:#10222d;border:1px solid var(--rule);border-radius:12px;padding:clamp(14px,2.5vw,28px)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);margin:26px 0;gap:16px}
+.cards>div{display:flex;flex-direction:column;border-left:2px solid var(--rule);padding:0 0 0 clamp(8px,2vw,24px)}
+.cards>div:first-child{border-color:var(--gold)}
+.cards b{font:clamp(24px,4.5vw,42px)/1.4 Georgia,serif}
+.cards span,.axis,footer,.note{font-size:14px;color:var(--muted)}
+.compare{display:grid;grid-template-columns:1.38fr 1fr;gap:3%;align-items:center}
+#matrix{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));gap:3px}
+#matrix button{display:block;aspect-ratio:1;border-radius:20%;border:0;padding:0}
+#matrix button:is(:focus-visible,:hover,[aria-current=true]){outline:2px solid white;outline-offset:1px;z-index:1}
+.c0{background:var(--grey)}.c1{background:var(--red)}.c2{background:var(--gold)}.c3{background:var(--mint)}
+#legend{font-size:13px;gap:6px;margin-top:15px;color:var(--muted)}
+#legend i{display:inline-block;margin-right:6px;width:9px;height:9px;border-radius:2px}
+table{width:100%;border-collapse:collapse;margin:12px 0;text-align:right;font-size:15px;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid var(--rule);padding:9px 0}
+th{font-weight:400;color:var(--muted);font-size:14px}
+td:first-child,th:first-child{text-align:left}
+.win{color:var(--mint)}.loss{color:#ffac91}
+#observation{font-size:14px}
+.note{margin-top:20px}
+.run{margin-top:22px}
+#hp{overflow:visible;margin:20px 0 8px;cursor:crosshair}
+input{margin:0;accent-color:var(--gold);cursor:pointer}
+.axis{font-size:12px}
+#summary{border-top:1px solid var(--rule);margin-top:20px;padding-top:18px}
+#summary b{font-size:20px}
+.links{margin-top:24px;justify-content:flex-start;gap:24px}
+footer{padding:20px 0 40px;justify-content:center;gap:0;border-top:1px solid var(--rule)}
+@media(max-width:820px){
+  .compare{display:block}.compare .panel{margin-top:20px}
+  .cards{gap:5px}.cards span{font-size:12px}.cards .sep{display:block}
+  .tag{font-size:14px}.links{gap:14px}nav{font-size:13px}
+}
+@media(max-width:560px){
+  nav strong{display:none}body{font-size:15px}.group{gap:4px}
+  button{font-size:13px;padding:6px 8px}.line{gap:8px}
+  #matrix{gap:2px}#legend{display:grid;grid-template-columns:repeat(2,1fr)}
+  .intro,section{padding:26px 0}
+  .axis{letter-spacing:0}.run .tag{font-size:12px}
+  .run button{font-size:12px;padding:6px}
+  #summary p{font-size:13px}small{letter-spacing:.06em}
+}

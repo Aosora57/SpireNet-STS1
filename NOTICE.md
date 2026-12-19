@@ -8,4 +8,6 @@
 - 构建使用 [pybind11](https://github.com/pybind/pybind11/tree/787d2c88cafa4d07fb38c9519c485a86323cfcf4) 和 [nlohmann/json](https://github.com/nlohmann/json/tree/0b345b20c888f7dc8888485768e4bf9a6be29de0)。保留 [pybind11 声明](LICENSE.pybind11)。相关源文件及工具在构建时下载，各自许可见上游。
 - 可选卡牌数值向量来自 t22000t 的英文卡牌嵌入数据集，按 CC BY 4.0 提供。项目按模拟器枚举重新排序，缺失项填零。见[完整出处、变更和哈希](data/来源.md)及[映射表](data/catalog.json)。
 
+Windows 快速包额外包含使用 LLVM-MinGW 编译的模拟器扩展、回放和环境检查程序，以及本项目推理权重和静态展示页。包内的 `licenses/` 目录附带构建所用 pybind11、nlohmann/json、LLVM 和 MinGW-w64 相关声明。可用源码仓库的 `setup-windows.cmd --rebuild` 重新构建原生组件。Python、PyTorch 和游戏不随包分发。
+
 以上声明分别适用于对应的第三方材料，项目与游戏开发商无从属关系。

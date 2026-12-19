@@ -2,3 +2,5 @@
 *.npy binary
 *.pt binary
 *.cmd text eol=crlf
+*.png binary
+*.sh text eol=lf

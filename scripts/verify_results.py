@@ -1,7 +1,7 @@
 """Audit the published seed panels and step budgets without PyTorch or a GPU."""
 
-from pathlib import Path
 import json
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -56,12 +56,105 @@ def verify(folder):
                 assert abs(96 * 304 * 256 / estimate - group["estimated_sps_96"]) < 0.1
                 assert all(max(t["peak"]) <= 4096 for t in trials)
         long = speed["finalists"]["groups"]
-        assert (
-            speed["ranking"][0] == start["winner"] == max(long, key=lambda k: long[k]["estimated_sps_96"])
-        )
+        assert speed["ranking"][0] == start["winner"] == max(long, key=lambda k: long[k]["estimated_sps_96"])
         print("Selected recipe", start["winner"])
 
 
+def check_rows(rows, start, n, cap=4096):
+    if [r[0] for r in rows] != list(range(start, start + n)):
+        raise ValueError("Missing, duplicate or out-of-order seeds")
+    for seed, floor, act, won, cut, steps in rows:
+        if not (
+            0 <= floor <= 51
+            and 1 <= act <= 3
+            and 0 < steps <= cap
+            and won in (0, 1)
+            and cut in (0, 1)
+            and not (won and cut)
+            and (not cut or steps == cap)
+            and (not won or act == 3)
+        ):
+            raise ValueError(f"Invalid episode at seed {seed}")
+    wins = sum(r[3] for r in rows)
+    return {
+        "wins": wins,
+        "rate": wins / n,
+        "floor": sum(r[1] for r in rows) / n,
+        "best": max(r[1] for r in rows),
+        "act2": sum(r[2] >= 2 for r in rows),
+        "act3": sum(r[2] == 3 for r in rows),
+        "cuts": sum(r[4] for r in rows),
+        "steps": sum(r[5] for r in rows),
+    }
+
+
+def verify_ironclad():
+    folder = ROOT / "benchmarks/ironclad"
+    releases = json.loads((ROOT / "config/releases.json").read_bytes())
+    panels = {}
+    for steps in ("3800085888", "3900011904", "4000093568"):
+        p = json.loads((folder / f"{steps}.json").read_bytes())
+        info = releases[steps]
+        if (p["samples"], p["step"], p["sha256"], p["seed"], p["n"], p["cap"], p["mode"]) != (
+            int(steps),
+            info["step"],
+            info["assets"]["policy"]["sha256"],
+            62000000,
+            512,
+            4096,
+            "greedy",
+        ):
+            raise ValueError(f"Unexpected checkpoint or panel configuration at {steps}")
+        panels[steps] = p
+        for key in ("0", "10"):
+            dev = check_rows(p["traces" + key], 62000000, 512)
+            if dev != p["dev"][key]:
+                raise ValueError(f"Unexpected metrics at {steps} A{key}")
+            print(f"{steps} A{key}  {dev['wins']}/512  {dev['rate']:.2%}  floor {dev['floor']:.2f}")
+
+    data = json.loads((folder / "recheck-a10.json").read_bytes())
+    (meta,) = data["models"].values()
+    policy = panels["3800085888"]
+    if (
+        data["hero"],
+        data["asc"],
+        data["mode"],
+        data["final_act"],
+        data["start"],
+        data["cap"],
+        meta["samples"],
+        meta["step"],
+        meta["sha256"],
+        meta["n"],
+    ) != (
+        "ironclad",
+        10,
+        "greedy",
+        False,
+        78900000,
+        4096,
+        policy["samples"],
+        policy["step"],
+        policy["sha256"],
+        128,
+    ):
+        raise ValueError("Unexpected recheck settings")
+    dev = check_rows(data["rows"], 78900000, 128)
+    if (meta["wins"], meta["win_rate"], meta["mean_floor"], meta["cuts"], meta["avg_decisions"]) != (
+        dev["wins"],
+        dev["rate"],
+        dev["floor"],
+        dev["cuts"],
+        dev["steps"] / 128,
+    ):
+        raise ValueError("Recheck results do not match the per-seed data")
+    print(f"Recheck A10  {dev['wins']}/128  {dev['rate']:.2%}  floor {dev['floor']:.2f}")
+    return panels
+
+
 if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("Verification requires assertions. Remove Python -O or PYTHONOPTIMIZE.")
     for run in sorted((ROOT / "benchmarks").glob("*/evaluation.json")):
         verify(run.parent)
+    verify_ironclad()

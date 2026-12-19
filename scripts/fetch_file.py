@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.request
@@ -66,5 +67,5 @@ def retrieve(url, path, sha256, size=None):
             except (OSError, http.client.HTTPException, subprocess.CalledProcessError, ValueError) as e:
                 if attempt == 3:
                     raise
-                print(f"Retrying {path.name} after {type(e).__name__}", flush=True)
+                print(f"Retrying {path.name} after {type(e).__name__}", flush=True, file=sys.stderr)
                 time.sleep(2**attempt)

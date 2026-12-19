@@ -1,10 +1,26 @@
 # 续训与协作指南
 
-默认下载最新的 452,535,040 步断点。若要恢复上一版，执行 `python scripts/download.py --steps 331678208` 并在下方示例中替换步数。双卡默认模式为 `l`（小写字母 L），即 384 微批次、采样卡最多分担 35% 的训练样本。参考[实测数据](docs/async-452m.md)。
+本指南用于恢复训练。最新公开的**完整断点**位于 452,535,040 步。下载脚本不带参数时获取这对文件，`--kind resume` 只下载完整断点，`--kind policy` 只下载推荐的 38 亿步推理权重。恢复更早的版本可用 `python scripts/download.py --steps 331678208` 并替换示例中的步数。38 亿至 40 亿步的评测步骤见[新版记录](benchmarks/ironclad/README.md)。
+
+## Linux 训练环境
+
+使用 Linux x86-64、Python 3.10、venv、Python 开发头文件、g++ 和 OpenMP。以下命令用于新建训练环境。开始 GPU 训练前确认 PyTorch 构建与系统匹配，CPU 演示安装器使用 CPU 版 PyTorch。
+
+```bash
+python3.10 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-linux.txt
+PYTHON=python JOBS=4 bash scripts/build_linux.sh
+python scripts/download.py
+python scripts/continue_run.py downloads/resume-452535040.pt --run smoke --updates 1
+python -m unittest discover -s tests -q
+```
+
+一次 CPU 更新增加 128 个环境步。预期得到 452,535,168 步的 `checkpoints/smoke/latest.pt`。后续正式实验仍从下载的完整断点开始。双卡每次更新 77,824 步，默认模式为 `l`（小写字母 L），即 384 微批次、采样卡最多分担 35% 的训练样本。参考[实测数据](docs/async-452m.md)。
 
 ## 从可核对的结果开始
 
-1. 按 [README](README.md) 安装依赖，编译原生环境，下载完整断点。Linux 使用 Python 3.10、NumPy 2.2.6、PyTorch 2.11.0，训练机上的 PyTorch 构建为 cu128。GPU 训练需要与显卡和驱动匹配的 CUDA 版本。
+1. 按上节或下方 Windows 步骤安装依赖，编译原生环境，下载完整断点。Linux 使用 Python 3.10、NumPy 2.2.6、PyTorch 2.11.0，训练机上的 PyTorch 构建为 cu128。
 2. 运行 `python scripts/verify_results.py`。它从提交的逐局数据重新统计通关和楼层，不加载模型。想看网络实际决策，再运行下方 CPU 评测。
 3. 用新的 `--run` 名称做一次 CPU 续训。确认 `checkpoints/<run>/latest.pt`、`policy.pt` 和 `train.jsonl` 都已生成，核对步数和更新次数。CPU 检查主要验证模型与优化器可以恢复。
 4. 训练服务会按新一段的起点重新创建游戏环境。断点保存网络、优化器、EMA、课程、PyTorch 随机状态和计数器，不保存所有正在进行的对局。跨设备、驱动、采样规模和精度的轨迹可能不同。

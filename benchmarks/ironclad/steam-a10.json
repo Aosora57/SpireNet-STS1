@@ -1,0 +1,854 @@
+{
+  "trace_sha256": "d41ed6c099552412d664eec7fe319306f781c684c0cc4ab3ba3ce72a01c08ee9",
+  "character": "IRONCLAD",
+  "ascension": 10,
+  "seed": "3I5MLEF4R0",
+  "mods": {
+    "CommunicationMod": "1.2.1",
+    "basemod": "5.56.0",
+    "stsrecorder": "0.1.0"
+  },
+  "last_screen": "COMPLETE",
+  "command_count": 894,
+  "cards_played": 546,
+  "projection": "run+combat",
+  "compared": 895,
+  "differing_steps": 0,
+  "status": "exact",
+  "samples": 3800085888,
+  "seed_number": 277343935992060,
+  "floors": [
+    {
+      "floor": 0,
+      "act": 1,
+      "room": "Neow",
+      "hp_in": 72,
+      "hp": 72,
+      "max_hp": 80,
+      "gold": 99,
+      "deck": 11,
+      "played": 0,
+      "gained": [],
+      "removed": [],
+      "relics": [
+        "准备背包"
+      ]
+    },
+    {
+      "floor": 1,
+      "act": 1,
+      "room": "Monster",
+      "hp_in": 72,
+      "hp": 66,
+      "max_hp": 80,
+      "gold": 113,
+      "deck": 12,
+      "played": 14,
+      "gained": [
+        "铁斩波"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 2,
+      "act": 1,
+      "room": "Shop",
+      "hp_in": 66,
+      "hp": 66,
+      "max_hp": 80,
+      "gold": 41,
+      "deck": 13,
+      "played": 0,
+      "gained": [
+        "观察弱点"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 3,
+      "act": 1,
+      "room": "Monster",
+      "hp_in": 66,
+      "hp": 63,
+      "max_hp": 80,
+      "gold": 60,
+      "deck": 14,
+      "played": 14,
+      "gained": [
+        "完美打击"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 4,
+      "act": 1,
+      "room": "Event",
+      "hp_in": 63,
+      "hp": 63,
+      "max_hp": 80,
+      "gold": 60,
+      "deck": 14,
+      "played": 0,
+      "gained": [
+        "突破极限"
+      ],
+      "removed": [
+        "防御"
+      ],
+      "relics": []
+    },
+    {
+      "floor": 5,
+      "act": 1,
+      "room": "Monster",
+      "hp_in": 63,
+      "hp": 68,
+      "max_hp": 80,
+      "gold": 77,
+      "deck": 15,
+      "played": 8,
+      "gained": [
+        "铁斩波"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 6,
+      "act": 1,
+      "room": "MonsterElite",
+      "hp_in": 68,
+      "hp": 54,
+      "max_hp": 80,
+      "gold": 112,
+      "deck": 16,
+      "played": 12,
+      "gained": [
+        "剑柄打击"
+      ],
+      "removed": [],
+      "relics": [
+        "双节棍"
+      ]
+    },
+    {
+      "floor": 7,
+      "act": 1,
+      "room": "Rest",
+      "hp_in": 54,
+      "hp": 54,
+      "max_hp": 80,
+      "gold": 112,
+      "deck": 16,
+      "played": 0,
+      "gained": [
+        "完美打击+"
+      ],
+      "removed": [
+        "完美打击"
+      ],
+      "relics": []
+    },
+    {
+      "floor": 8,
+      "act": 1,
+      "room": "MonsterElite",
+      "hp_in": 54,
+      "hp": 36,
+      "max_hp": 80,
+      "gold": 147,
+      "deck": 17,
+      "played": 12,
+      "gained": [
+        "金属化"
+      ],
+      "removed": [],
+      "relics": [
+        "弹珠袋"
+      ]
+    },
+    {
+      "floor": 9,
+      "act": 1,
+      "room": "Treasure",
+      "hp_in": 36,
+      "hp": 36,
+      "max_hp": 80,
+      "gold": 174,
+      "deck": 17,
+      "played": 0,
+      "gained": [],
+      "removed": [],
+      "relics": [
+        "钢笔尖"
+      ]
+    },
+    {
+      "floor": 10,
+      "act": 1,
+      "room": "Monster",
+      "hp_in": 36,
+      "hp": 42,
+      "max_hp": 80,
+      "gold": 186,
+      "deck": 18,
+      "played": 6,
+      "gained": [
+        "双重打击"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 11,
+      "act": 1,
+      "room": "Event",
+      "hp_in": 42,
+      "hp": 42,
+      "max_hp": 80,
+      "gold": 186,
+      "deck": 18,
+      "played": 0,
+      "gained": [],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 12,
+      "act": 1,
+      "room": "Rest",
+      "hp_in": 42,
+      "hp": 42,
+      "max_hp": 80,
+      "gold": 186,
+      "deck": 18,
+      "played": 0,
+      "gained": [
+        "观察弱点+"
+      ],
+      "removed": [
+        "观察弱点"
+      ],
+      "relics": []
+    },
+    {
+      "floor": 13,
+      "act": 1,
+      "room": "Monster",
+      "hp_in": 42,
+      "hp": 47,
+      "max_hp": 80,
+      "gold": 201,
+      "deck": 19,
+      "played": 12,
+      "gained": [
+        "恶魔形态"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 14,
+      "act": 1,
+      "room": "Shop",
+      "hp_in": 47,
+      "hp": 47,
+      "max_hp": 80,
+      "gold": 86,
+      "deck": 19,
+      "played": 0,
+      "gained": [
+        "硬撑"
+      ],
+      "removed": [
+        "防御"
+      ],
+      "relics": []
+    },
+    {
+      "floor": 15,
+      "act": 1,
+      "room": "Rest",
+      "hp_in": 47,
+      "hp": 47,
+      "max_hp": 80,
+      "gold": 86,
+      "deck": 19,
+      "played": 0,
+      "gained": [
+        "恶魔形态+"
+      ],
+      "removed": [
+        "恶魔形态"
+      ],
+      "relics": []
+    },
+    {
+      "floor": 16,
+      "act": 1,
+      "room": "MonsterBoss",
+      "hp_in": 47,
+      "hp": 25,
+      "max_hp": 80,
+      "gold": 184,
+      "deck": 20,
+      "played": 16,
+      "gained": [
+        "岿然不动"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 17,
+      "act": 1,
+      "room": "TreasureBoss",
+      "hp_in": 25,
+      "hp": 66,
+      "max_hp": 80,
+      "gold": 184,
+      "deck": 20,
+      "played": 0,
+      "gained": [],
+      "removed": [],
+      "relics": [
+        "符文圆顶"
+      ]
+    },
+    {
+      "floor": 18,
+      "act": 2,
+      "room": "Monster",
+      "hp_in": 66,
+      "hp": 69,
+      "max_hp": 80,
+      "gold": 204,
+      "deck": 21,
+      "played": 14,
+      "gained": [
+        "战斗专注"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 19,
+      "act": 2,
+      "room": "Monster",
+      "hp_in": 69,
+      "hp": 66,
+      "max_hp": 80,
+      "gold": 204,
+      "deck": 22,
+      "played": 11,
+      "gained": [
+        "破灭+"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 20,
+      "act": 2,
+      "room": "Event",
+      "hp_in": 66,
+      "hp": 66,
+      "max_hp": 80,
+      "gold": 119,
+      "deck": 22,
+      "played": 0,
+      "gained": [],
+      "removed": [],
+      "relics": [
+        "外卡钳"
+      ]
+    },
+    {
+      "floor": 21,
+      "act": 2,
+      "room": "Monster",
+      "hp_in": 66,
+      "hp": 68,
+      "max_hp": 80,
+      "gold": 119,
+      "deck": 23,
+      "played": 15,
+      "gained": [
+        "火焰屏障"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 22,
+      "act": 2,
+      "room": "Shop",
+      "hp_in": 68,
+      "hp": 68,
+      "max_hp": 80,
+      "gold": 19,
+      "deck": 22,
+      "played": 0,
+      "gained": [],
+      "removed": [
+        "防御"
+      ],
+      "relics": []
+    },
+    {
+      "floor": 23,
+      "act": 2,
+      "room": "MonsterElite",
+      "hp_in": 68,
+      "hp": 64,
+      "max_hp": 80,
+      "gold": 19,
+      "deck": 23,
+      "played": 18,
+      "gained": [
+        "狂怒"
+      ],
+      "removed": [],
+      "relics": [
+        "鸟居"
+      ]
+    },
+    {
+      "floor": 24,
+      "act": 2,
+      "room": "Event",
+      "hp_in": 64,
+      "hp": 48,
+      "max_hp": 80,
+      "gold": 19,
+      "deck": 23,
+      "played": 0,
+      "gained": [],
+      "removed": [],
+      "relics": [
+        "英雄宝典"
+      ]
+    },
+    {
+      "floor": 25,
+      "act": 2,
+      "room": "Monster",
+      "hp_in": 48,
+      "hp": 54,
+      "max_hp": 80,
+      "gold": 19,
+      "deck": 24,
+      "played": 14,
+      "gained": [
+        "威吓+"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 26,
+      "act": 2,
+      "room": "Treasure",
+      "hp_in": 54,
+      "hp": 54,
+      "max_hp": 80,
+      "gold": 19,
+      "deck": 24,
+      "played": 0,
+      "gained": [],
+      "removed": [],
+      "relics": [
+        "百年积木"
+      ]
+    },
+    {
+      "floor": 27,
+      "act": 2,
+      "room": "Rest",
+      "hp_in": 54,
+      "hp": 78,
+      "max_hp": 80,
+      "gold": 19,
+      "deck": 24,
+      "played": 0,
+      "gained": [],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 28,
+      "act": 2,
+      "room": "MonsterElite",
+      "hp_in": 78,
+      "hp": 80,
+      "max_hp": 80,
+      "gold": 19,
+      "deck": 25,
+      "played": 18,
+      "gained": [
+        "耸肩无视+"
+      ],
+      "removed": [],
+      "relics": [
+        "孙子兵法"
+      ]
+    },
+    {
+      "floor": 29,
+      "act": 2,
+      "room": "Monster",
+      "hp_in": 80,
+      "hp": 73,
+      "max_hp": 80,
+      "gold": 19,
+      "deck": 26,
+      "played": 23,
+      "gained": [
+        "闪电霹雳"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 30,
+      "act": 2,
+      "room": "MonsterElite",
+      "hp_in": 73,
+      "hp": 78,
+      "max_hp": 80,
+      "gold": 19,
+      "deck": 27,
+      "played": 18,
+      "gained": [
+        "突破极限"
+      ],
+      "removed": [],
+      "relics": [
+        "御守"
+      ]
+    },
+    {
+      "floor": 31,
+      "act": 2,
+      "room": "Monster",
+      "hp_in": 78,
+      "hp": 64,
+      "max_hp": 80,
+      "gold": 19,
+      "deck": 28,
+      "played": 22,
+      "gained": [
+        "观察弱点+"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 32,
+      "act": 2,
+      "room": "Rest",
+      "hp_in": 64,
+      "hp": 80,
+      "max_hp": 80,
+      "gold": 19,
+      "deck": 28,
+      "played": 0,
+      "gained": [],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 33,
+      "act": 2,
+      "room": "MonsterBoss",
+      "hp_in": 80,
+      "hp": 29,
+      "max_hp": 80,
+      "gold": 122,
+      "deck": 28,
+      "played": 30,
+      "gained": [],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 34,
+      "act": 2,
+      "room": "TreasureBoss",
+      "hp_in": 29,
+      "hp": 67,
+      "max_hp": 80,
+      "gold": 122,
+      "deck": 28,
+      "played": 0,
+      "gained": [],
+      "removed": [],
+      "relics": [
+        "诅咒钥匙"
+      ]
+    },
+    {
+      "floor": 35,
+      "act": 3,
+      "room": "Monster",
+      "hp_in": 67,
+      "hp": 63,
+      "max_hp": 80,
+      "gold": 122,
+      "deck": 29,
+      "played": 30,
+      "gained": [
+        "耸肩无视"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 36,
+      "act": 3,
+      "room": "Monster",
+      "hp_in": 63,
+      "hp": 68,
+      "max_hp": 80,
+      "gold": 122,
+      "deck": 29,
+      "played": 12,
+      "gained": [],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 37,
+      "act": 3,
+      "room": "Event",
+      "hp_in": 68,
+      "hp": 68,
+      "max_hp": 80,
+      "gold": 122,
+      "deck": 29,
+      "played": 0,
+      "gained": [
+        "防御+"
+      ],
+      "removed": [
+        "防御"
+      ],
+      "relics": []
+    },
+    {
+      "floor": 38,
+      "act": 3,
+      "room": "Monster",
+      "hp_in": 68,
+      "hp": 74,
+      "max_hp": 80,
+      "gold": 122,
+      "deck": 29,
+      "played": 20,
+      "gained": [],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 39,
+      "act": 3,
+      "room": "Monster",
+      "hp_in": 74,
+      "hp": 79,
+      "max_hp": 80,
+      "gold": 122,
+      "deck": 30,
+      "played": 22,
+      "gained": [
+        "剑柄打击"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 40,
+      "act": 3,
+      "room": "MonsterElite",
+      "hp_in": 79,
+      "hp": 69,
+      "max_hp": 80,
+      "gold": 155,
+      "deck": 31,
+      "played": 29,
+      "gained": [
+        "战斗专注"
+      ],
+      "removed": [],
+      "relics": [
+        "微笑面具"
+      ]
+    },
+    {
+      "floor": 41,
+      "act": 3,
+      "room": "Rest",
+      "hp_in": 69,
+      "hp": 69,
+      "max_hp": 80,
+      "gold": 155,
+      "deck": 31,
+      "played": 0,
+      "gained": [
+        "金属化+"
+      ],
+      "removed": [
+        "金属化"
+      ],
+      "relics": []
+    },
+    {
+      "floor": 42,
+      "act": 3,
+      "room": "MonsterElite",
+      "hp_in": 69,
+      "hp": 47,
+      "max_hp": 80,
+      "gold": 155,
+      "deck": 32,
+      "played": 26,
+      "gained": [
+        "耸肩无视+"
+      ],
+      "removed": [],
+      "relics": [
+        "锚"
+      ]
+    },
+    {
+      "floor": 43,
+      "act": 3,
+      "room": "Treasure",
+      "hp_in": 47,
+      "hp": 47,
+      "max_hp": 80,
+      "gold": 203,
+      "deck": 32,
+      "played": 0,
+      "gained": [],
+      "removed": [],
+      "relics": [
+        "皇家枕头"
+      ]
+    },
+    {
+      "floor": 44,
+      "act": 3,
+      "room": "MonsterElite",
+      "hp_in": 47,
+      "hp": 53,
+      "max_hp": 80,
+      "gold": 233,
+      "deck": 33,
+      "played": 26,
+      "gained": [
+        "破灭+"
+      ],
+      "removed": [],
+      "relics": [
+        "灯笼"
+      ]
+    },
+    {
+      "floor": 45,
+      "act": 3,
+      "room": "Shop",
+      "hp_in": 53,
+      "hp": 53,
+      "max_hp": 80,
+      "gold": 42,
+      "deck": 35,
+      "played": 0,
+      "gained": [
+        "剑柄打击",
+        "耸肩无视",
+        "金属化"
+      ],
+      "removed": [
+        "打击"
+      ],
+      "relics": []
+    },
+    {
+      "floor": 46,
+      "act": 3,
+      "room": "Monster",
+      "hp_in": 53,
+      "hp": 59,
+      "max_hp": 80,
+      "gold": 42,
+      "deck": 36,
+      "played": 17,
+      "gained": [
+        "飞剑回旋镖+"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 47,
+      "act": 3,
+      "room": "MonsterElite",
+      "hp_in": 59,
+      "hp": 65,
+      "max_hp": 80,
+      "gold": 42,
+      "deck": 36,
+      "played": 12,
+      "gained": [],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 48,
+      "act": 3,
+      "room": "Monster",
+      "hp_in": 65,
+      "hp": 54,
+      "max_hp": 80,
+      "gold": 42,
+      "deck": 37,
+      "played": 35,
+      "gained": [
+        "破灭+"
+      ],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 49,
+      "act": 3,
+      "room": "Rest",
+      "hp_in": 54,
+      "hp": 80,
+      "max_hp": 80,
+      "gold": 42,
+      "deck": 37,
+      "played": 0,
+      "gained": [],
+      "removed": [],
+      "relics": []
+    },
+    {
+      "floor": 50,
+      "act": 3,
+      "room": "MonsterBoss",
+      "hp_in": 80,
+      "hp": 62,
+      "max_hp": 80,
+      "gold": 42,
+      "deck": 37,
+      "played": 40,
+      "gained": [],
+      "removed": [],
+      "relics": []
+    }
+  ]
+}

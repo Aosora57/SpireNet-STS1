@@ -51,20 +51,25 @@ def run(*args):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--training-only", action="store_true", help="Only the three pinned native build inputs")
+    p.add_argument("--bridge", action="store_true", help="Only install the optional, pinned live/replay toolkit")
     p.add_argument("--reference-weights", action="store_true")
     p.add_argument("--compiler", action="store_true")
     p.add_argument("--game", action="store_true")
     p.add_argument("--steamapps", type=Path, default=Path("C:/Program Files (x86)/Steam/steamapps"))
     args = p.parse_args()
     if args.training_only:
-        if args.reference_weights or args.game:
+        if args.reference_weights or args.game or args.bridge:
             p.error("--training-only excludes game and external reference assets")
         for name in ("engine.tar.gz", "bind.tar.gz", "json.hpp"):
             install(name)
         if args.compiler:
             install("llvm.zip")
         return
+    if args.bridge and (args.reference_weights or args.compiler):
+        p.error("--bridge expects an existing native build")
     for name in items:
+        if args.bridge and name != "toolkit-pinned.tar.gz":
+            continue
         if name.endswith(".zip") and not args.compiler:
             continue
         if name.endswith(".pt") and not args.reference_weights:
@@ -74,12 +79,23 @@ def main():
     if args.game:
         if os.name != "nt":
             raise RuntimeError("the official game launcher in this project requires Windows")
+        if " " in str(root) or " " in sys.executable:
+            p.error("CommunicationMod needs a project and Python path without spaces.")
+        if any(x.is_symlink() or getattr(x, "is_junction", lambda: False)()
+               for x in (root / "steam", root / "steam/sandbox", root / "steam/sandbox/game")):
+            p.error("Use a private directory in this project for steam/sandbox.")
         path = vendor / "toolkit/sts.config.json"
         cfg = dict(
             steam_game_dir=(args.steamapps / "common/SlayTheSpire").resolve().as_posix(),
             steam_workshop_dir=(args.steamapps / "workshop/content/646570").resolve().as_posix(),
             truth_dir=(root / "steam/sandbox").as_posix(),
         )
+        game = Path(cfg["steam_game_dir"])
+        workshop = Path(cfg["steam_workshop_dir"])
+        for entry in (game / "desktop-1.0.jar", workshop / "1605060445/ModTheSpire.jar",
+                      workshop / "1605833019/BaseMod.jar"):
+            if not entry.is_file():
+                p.error(f"Missing {entry}. Check the Steam library and Workshop subscriptions before setup.")
         if path.exists():
             old = json.loads(path.read_text("utf8"))
             if any(old[k] != v for k, v in cfg.items()):

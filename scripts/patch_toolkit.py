@@ -11,9 +11,10 @@ def patch(file, pairs):
     for before, after in pairs:
         if src.count(after) == 1:
             continue
-        if src.count(before) != 1:
+        options = before if isinstance(before, tuple) else (before,)
+        if sum(src.count(option) for option in options) != 1:
             raise RuntimeError(f"Unexpected version of {file}: {before}")
-        src = src.replace(before, after)
+        src = src.replace(next(option for option in options if option in src), after)
     path.write_text(src, encoding="utf8", newline="\n")
 
 
@@ -21,6 +22,26 @@ def patch(file, pairs):
 patch(
     "oracle/launch.py",
     [('"command=" + cmd + "\\n"', '"command=" + json.dumps(cmd, ensure_ascii=True)[1:-1] + "\\n"')],
+)
+patch(
+    "oracle/launch.py",
+    [
+        (
+            (
+                '    path.write_text(f"1280\\n720\\n{TRUTH_FPS}\\nfalse\\nfalse\\nfalse\\n", encoding="ascii")',
+                (
+                    '    width = 1080 if os.environ.get("SPIRENET_DEMO_RATE") in ("1", "2", "3", "4") else 1280\n'
+                    '    path.write_text(f"{width}\\n720\\n{TRUTH_FPS}\\nfalse\\nfalse\\nfalse\\n", encoding="ascii")'
+                ),
+            ),
+            (
+                "    # Demo config was validated before restoring the private profile.\n"
+                '    if os.environ.get("SPIRENET_DEMO_RATE") in ("1", "2", "3", "4") and path.is_file():\n'
+                "        return path\n"
+                '    path.write_text(f"1280\\n720\\n{TRUTH_FPS}\\nfalse\\nfalse\\nfalse\\n", encoding="ascii")'
+            ),
+        )
+    ],
 )
 patch(
     "verify/env_replay.py",
@@ -82,6 +103,22 @@ patch(
             self.profile = header["profile"] = None
             header["offline_three_acts"] = True
         if final_act_available(header) != self.final_act:""",
+        ),
+    ],
+)
+
+# The native Env and recorder both reset 26 + 7 tips. A tip reshuffle consumes
+# collectionsRng, which is also used for end-of-turn ethereal card ordering.
+patch(
+    "verify/env_replay.py",
+    [
+        (
+            '"character": character})["state"]',
+            '"character": character, "game_tips": True, "speedrun_pace": False})["state"]',
+        ),
+        (
+            "        self.cm.reset(header)",
+            '        header.update(game_tips="reset_33", playtime="frozen_1000")\n        self.cm.reset(header)',
         ),
     ],
 )

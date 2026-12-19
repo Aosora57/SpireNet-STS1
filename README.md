@@ -1,60 +1,99 @@
-# SpireNet-STS1
+[![SpireNet · Slay the Spire I · Ironclad reinforcement learning](docs/assets/spire.png)](https://ahzyang.github.io/SpireNet-STS1/)
 
-用强化学习训练《杀戮尖塔》一代铁甲战士。包含 PyTorch 策略网络、开源模拟环境的构建脚本、分阶段课程、异步双卡训练、固定种子评测和可直接恢复的训练断点。
+<div align="center">
 
-[下载发布权重](https://github.com/ahzyang/SpireNet-STS1/releases) · [续训与协作指南](TEAM_GUIDE.md) · [评测记录](benchmarks/) · [第三方来源](NOTICE.md)
+**[在线查看对局](https://ahzyang.github.io/SpireNet-STS1/)　·　[下载源码 ZIP](https://github.com/ahzyang/SpireNet-STS1/archive/refs/tags/ironclad-4m-20261219.zip)　·　[模型权重](https://github.com/ahzyang/SpireNet-STS1/releases/tag/ironclad-4m-20261219)　·　[AI 助手指南](AGENTS.md)　·　[English](README.en.md)**
 
-## 当前结果
+</div>
 
-**最新 4M 断点位于 452,535,040 步**。本轮新增 1 亿步用时 1 小时 8 分 32 秒，含调度 24,320 步/秒。A0 通关率提高 6.84 个百分点。A10 和平均楼层的增幅仍有不确定性。详见[八组测速、加长复测与评测区间](docs/async-452m.md)和[本轮 Release](https://github.com/ahzyang/SpireNet-STS1/releases/tag/s36-452535040)。
+# SpireNet-STS1 · 杀戮尖塔一代 AI
 
-主线 4M 模型有 4,262,070 个参数。以下是同一条训练轨迹的固定断点，A0 和 A10 各 512 局。评测在开源模拟环境中运行，使用贪心策略，不进入第四幕。发布包不含游戏文件。
+从第一层的路线到最后一战的出牌，**一个 426 万参数的模型**控制铁甲战士。它自己选牌、在商店购物、处理事件、在营火休息或升级。推理在本机 CPU 上完成，无需 API 密钥、显卡或 Steam。
 
-| 环境步数 | A0 通关率 | A0 平均楼层 | A10 通关率 | A10 平均楼层 |
-|---:|---:|---:|---:|---:|
-| 231,678,208 | 19.14% | 41.15 | 2.73% | 29.29 |
-| [331,678,208](benchmarks/dual100b/evaluation.json) | 31.84% | 43.66 | 6.05% | 31.93 |
-| 352,535,040 | 33.20% | 43.75 | 6.84% | 31.97 |
-| [452,535,040](benchmarks/dual100c/evaluation.json) | 40.04% | 44.37 | 8.98% | 32.19 |
+**先看看它怎么打。** [打开这局 A10 实战](https://ahzyang.github.io/SpireNet-STS1/#run)，拖到第 16 层。铁甲战士打完首领只剩 25 点生命，拿到了「岿然不动」。继续拖到第 50 层，可以看到它用 37 张牌的牌组通关，剩余 62 点生命。
 
-每档难度复用种子 62,000,000 到 62,000,511，每局上限 4,096 步。它们也是阶段评测的种子。结果只反映该训练轨迹在这批种子上的表现。运行 `python scripts/verify_results.py` 可仅用标准库核对发布的逐局数据、统计与步数。
+| 想做什么 | 从这里开始 |
+|---|---|
+| 不安装，直接看结果 | [逐种子比较三份模型](https://ahzyang.github.io/SpireNet-STS1/#compare) · [下载离线展示页](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261219/SpireNet-explorer.html) |
+| 在电脑上模拟一局 | [快速开始](#quickstart) · Windows 双击 `SpireNet.cmd`，Linux 运行安装脚本 |
+| 看 AI 操作 Steam 本体 | [Windows 实战配置](docs/windows.md#steam) · 自备游戏和模组，可选 A0–A20 和 1–4 倍速 |
+| 评测、续训或开发 | [评测方法](benchmarks/ironclad/) · [续训指南](TEAM_GUIDE.md) · [同类项目调研](docs/related.md) |
 
-## 下载和续训
+<a id="quickstart"></a>
 
-在 Linux x86-64 上用 Python 3.10、g++、OpenMP 和 Python 开发头文件。先在 CPU 上完成一次小规模续训检查。无需 Steam、原服务器账号或显卡。
+## 快速开始
+
+### Windows x64
+
+1. 安装 [uv](https://docs.astral.sh/uv/getting-started/installation/) 或 [64 位 Python 3.12](https://www.python.org/downloads/windows/)。已有其中之一即可。
+2. [下载 Windows 快速包](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261219/SpireNet-Windows-x64.zip)，完整解压到无空格目录，例如 `D:\SpireNet`。已包含模拟器、推荐权重和离线展示页。
+3. 双击 **[SpireNet.cmd](SpireNet.cmd)**。首次运行自动建立 `.venv`、联网安装 Python 依赖并校验权重。菜单选 **1**，回车使用 38 亿步模型和 A10，随机跑一局。使用源码 ZIP 或 `git clone` 时安装器还会下载编译器并构建模拟器。
+
+要在 PowerShell 中跑固定种子或交给 AI 调用，进入已解压的目录后执行以下命令。详情见 [CMD 参数、菜单与故障处理](docs/windows.md)。
+
+```powershell
+.\setup-windows.cmd --no-pause
+.\SpireNet.cmd --asc 10 --seed 62000000 --json
+```
+
+### Linux x86-64
+
+准备 Git、g++、OpenMP，以及 uv 或含开发头文件和 venv 的 Python 3.10。安装脚本使用 CPU 版 PyTorch。准备 GPU 训练时请按[续训指南](TEAM_GUIDE.md)选择匹配的 PyTorch。
 
 ```bash
 git clone https://github.com/ahzyang/SpireNet-STS1.git
 cd SpireNet-STS1
-python3.10 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-linux.txt
-PYTHON=python JOBS=4 bash scripts/build_linux.sh
-python scripts/download.py
-python scripts/continue_run.py downloads/resume-452535040.pt --run smoke --updates 1
-python -m unittest discover -s tests -q
+bash setup-linux.sh
+.venv/bin/python scripts/play.py --asc 10 --seed 62000000 --json
 ```
 
-完整断点以 `resume-` 开头，包含训练参数、EMA、AdamW、阶段进度和随机状态。以 `policy-` 开头的文件仅供评测和推理。下载脚本会核对文件大小和 [SHA-256](config/releases.json)。如网络受限，可从 Releases 手动将两个同版本文件放进 `downloads/`，再运行脚本校验。
+本次 Windows 测试在第 51 层通关，做了 666 次决策。`--json` 输出一行结果，`episode` 指向 `results/demo/` 下的本局 JSON。去掉 `--json` 可读战斗、血量与选牌记录。`--seed random` 换一局。不同平台的浮点计算可能改变后续动作。
 
-确认拥有两张空闲的 NVIDIA 显卡且装有支持本机 CUDA 的 PyTorch 后，可显式指定本机分配到的两个物理编号。下面的 0、1 是示例。正式训练应从下载的完整断点开始，避免把 CPU 冒烟测试混入实验。
+## 模型表现
+
+**38 亿步模型在 A10 固定评测中通关 442 / 512 局（86.33%）。** 选好模型后，我们换了另外 128 个种子，通关 [109 局（85.16%）](benchmarks/ironclad/recheck-a10.json)。以下都是模拟器三幕通关率。实战示例单独记录，第四幕碎心不在评测范围内。
+
+| 铁甲战士 4M | A0 通关 | A10 通关 | A10 平均楼层 | 用途 |
+|---|---:|---:|---:|---|
+| [3,800,085,888 步](benchmarks/ironclad/3800085888.json) | 487 / 512 · 95.12% | **442 / 512 · 86.33%** | **48.56** | [默认推理](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261219/policy-3800085888.pt) |
+| [3,900,011,904 步](benchmarks/ironclad/3900011904.json) | 481 / 512 · 93.95% | 435 / 512 · 84.96% | 47.89 | [中间对照](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261219/policy-3900011904.pt) |
+| [4,000,093,568 步](benchmarks/ironclad/4000093568.json) | **489 / 512 · 95.51%** | 441 / 512 · 86.13% | 48.38 | [后期对照](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261219/policy-4000093568.pt) |
+
+同一训练轨迹，各档复用 62,000,000–62,000,511，贪心选择最高分合法动作，最多 4,096 步，截断计入总局数。这组种子参与了选模。两版 A10 只差 1 局，无法据此判定哪版在新种子上更强。
+
+[![512 个 A10 种子中，38 亿与 40 亿步模型共同通关 402 局，仅前者通关 40 局，仅后者通关 39 局，均未通关 31 局。](docs/assets/paired.png)](https://ahzyang.github.io/SpireNet-STS1/#compare)
+
+[点开对照图](https://ahzyang.github.io/SpireNet-STS1/#compare)可以从种子 `62000004` 开始，查看三版各自停在哪一层。只想核对表格，用系统 Python 运行 `python scripts/verify_results.py` 即可，无需安装 PyTorch。[复跑评测和导出动作](benchmarks/ironclad/README.md)
+
+## 下载、评测与续训
+
+> [!IMPORTANT]
+> 本次三份 `policy-*.pt` 各约 17 MB，只含推理所需的 EMA 权重和配置。恢复优化器请使用[早期的完整断点](https://github.com/ahzyang/SpireNet-STS1/releases/tag/s36-452535040)。38 亿至 40 亿步的完整训练状态未随本次发布提供。
+
+在项目虚拟环境中运行。Windows 可把 `python` 换为 `.\.venv\Scripts\python.exe`。
 
 ```bash
-python scripts/continue_run.py downloads/resume-452535040.pt --run pilot --gpus 0,1 --mode l --updates 12
-python scripts/continue_run.py checkpoints/pilot/latest.pt --run pilot --gpus 0,1 --mode l --updates 96
-python -m spire1.evaluate checkpoints/pilot/policy.pt --asc 0 --n 16 --greedy --out results/pilot-a0
+# 默认推理权重，下载后自动核对大小与 SHA-256
+python scripts/download.py --kind policy
+
+# 40 亿步对照，跑 8 局固定种子
+python scripts/download.py --kind policy --steps 4000093568
+python -m spire1.evaluate downloads/policy-4000093568.pt --panel course --asc 10 --greedy --n 8 --out results/a10-40
+
+# 从 452,535,040 步的完整断点在 CPU 上恢复一次更新
+python scripts/download.py --kind resume
+python scripts/continue_run.py downloads/resume-452535040.pt --run smoke --updates 1
 ```
 
-CPU 检查每次更新 128 个环境步，双卡默认每次 77,824 步。更换采样配置后不保证轨迹逐步相同。继续训练时会在新的环境种子上开始一段采样。详见[组员指南](TEAM_GUIDE.md)。
+下载脚本不带参数时仍取最新一对可续训文件。每次新实验请换一个 `--run` 名称。详见[清单与摘要](config/releases.json)、[单卡与异步双卡训练](TEAM_GUIDE.md)、[早期 4.53 亿步实验](docs/async-452m.md)。
 
-## 代码入口
+## 模型怎样选动作
 
-| 任务 | 入口 |
+| 环节 | 具体实现 |
 |---|---|
-| 模型与可见状态编码 | [model.py](spire1/model.py)、[structured.py](spire1/structured.py) |
-| PPO、EMA 与课程 | [train.py](spire1/train.py)、[s36.py](spire1/s36.py)、[course.py](spire1/course.py) |
-| 采样与双卡任务分配 | [rollout.py](spire1/rollout.py)、[async_pair.py](spire1/async_pair.py) |
-| 续训与评测 | [continue_run.py](scripts/continue_run.py)、[evaluate.py](spire1/evaluate.py) |
-| 卡牌语义对齐实验 | [card_align.py](spire1/card_align.py)、[来源与重排方式](data/来源.md) |
+| 观察 | [模拟器接口](spire1/env.py)提供 1,761 个可见数值和 146 个候选动作的合法性掩码。 |
+| 决策 | [实体编码](spire1/structured.py)与 [Transformer](spire1/model.py)将手牌、怪物、遗物、路径等编码到同一网络，给合法动作评分。主线评测不做树搜索。 |
+| 学习 | [PPO 与 EMA](spire1/train.py)、[分阶段课程](spire1/course.py)和[异步采样](spire1/async_pair.py)。4M 共 4,262,070 个参数，另有 19M 学生模型的实验代码。 |
+| 实战 | [桥接脚本](scripts/live.py)按本体回执与模拟器对齐，对局或战斗字段不一致时停止。[实战摘要](benchmarks/ironclad/steam-a10.json)保留逐层变化。 |
 
-4M 是当前训练的教师。19M 版本有 19,446,902 个参数，约为 4M 的 4.56 倍。后续可让更大的学生先学习教师的动作分布和价值预测，再逐步减少指导并继续强化学习。这里发布的断点属于 4M 主线。
+本项目参考 [YuuLuo/SpireNet](https://github.com/YuuLuo/spirenet) 的网络模块，在一代环境重新训练。模拟器来自 [sts_lightspeed](https://github.com/bpblakely/sts_lightspeed)，实战使用[配套工具](https://github.com/bpblakely/sts-lightspeed-toolkit)与 [CommunicationMod](https://github.com/ForgottenArbiter/CommunicationMod)。仓库不包含游戏本体、模组 JAR 或个人存档。非官方研究项目，详见[第三方来源与许可](NOTICE.md)。

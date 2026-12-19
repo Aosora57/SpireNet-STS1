@@ -30,5 +30,39 @@
         "sha256": "b9db295b71aa768701ba6ea445a13dd73bbdeaf897a753eae5b6c2e7f4e83dea"
       }
     }
+  },
+  "3800085888": {
+    "tag": "ironclad-4m-20261219",
+    "step": 48776,
+    "assets": {
+      "policy": {
+        "file": "policy-3800085888.pt",
+        "size": 17095650,
+        "sha256": "72f22c6c94043cb6c13eb9f35e640f49895cc6d462b850fe7c8c64cb233dcf9e"
+      }
+    },
+    "featured": true
+  },
+  "3900011904": {
+    "tag": "ironclad-4m-20261219",
+    "step": 50060,
+    "assets": {
+      "policy": {
+        "file": "policy-3900011904.pt",
+        "size": 17095650,
+        "sha256": "19cfb9e9dfeaf1665568bdc65ecd4d3445991ab2a084c39a3cd88334ac3d8ac2"
+      }
+    }
+  },
+  "4000093568": {
+    "tag": "ironclad-4m-20261219",
+    "step": 51346,
+    "assets": {
+      "policy": {
+        "file": "policy-4000093568.pt",
+        "size": 17095650,
+        "sha256": "87e6e41eb2d3304da2541f965bd8c716479254160ac2f5dbefa43170d95b5405"
+      }
+    }
   }
 }
