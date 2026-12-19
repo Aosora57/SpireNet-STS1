@@ -6,19 +6,121 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import zipfile
 from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "scripts/demo/SpireNetSpeed.java"
+SUPPORT = [SOURCE.with_name(name) for name in ("DemoWindow.java", "FramePacer.java", "Playback.java")]
+WINDOW_FILE = ROOT / "results/4M-window.properties"
 BUILD = ROOT / "build/demo"
 PROFILE = "spirenet-zh-window"
-# The recorder advances 1/60 s per update. The regular 240 Hz trace preset
-# otherwise runs the 3x animation loop at up to 12x on a 60 Hz desktop.
+# Safe startup canvas and fallback cap. The demo mod takes over after the
+# graphics context exists and can read the actual monitor refresh rate.
 DISPLAY_CONFIG = "1600\n900\n60\nfalse\nfalse\ntrue\n"
 DELAYS = {1: 0.30, 2: 0.09, 3: 0.0, 4: 0.0}
 ECJ_SHA = "ac0ba5876eaf7ebb47749a0d1be179c51f194b9dd0b875d1c09e1b530f5a2db5"
+
+
+def describe_command(state, command):
+    """Describe the actual pending command using the game's visible, localized labels."""
+    gs = state.get("game_state") or {}
+    combat = gs.get("combat_state") or {}
+    parts = command.split()
+    try:
+        if parts[0] == "play":
+            slot = int(parts[1])
+            hand = combat["hand"]
+            index = (slot or 10) - 1
+            text = f"打出第 {index + 1} 张 {hand[index]['name']}"
+            if len(parts) > 2:
+                target = int(parts[2])
+                text += f" → {target + 1} 号 {combat['monsters'][target]['name']}"
+            return text
+        if parts[0] == "choose":
+            index = int(parts[1])
+            choice = str(gs["choice_list"][index]).replace("\n", " ").strip()
+            if gs.get("screen_type") == "COMBAT_REWARD":
+                choice = {"gold": "金币", "card": "卡牌", "potion": "药水", "relic": "遗物"}.get(
+                    choice.lower(), choice
+                )
+            return f"选择第 {index + 1} 项 {choice[:32]}"
+    except (IndexError, KeyError, ValueError, TypeError):
+        return command
+    return {"end": "结束回合", "skip": "跳过", "proceed": "继续", "confirm": "确认", "cancel": "取消"}.get(
+        command, command
+    )
+
+
+class DemoControls:
+    """Per-trace spectator controls. The game owns playback.state, Python owns next.txt."""
+
+    PAUSE, STEP = 1, 2
+
+    def __init__(self, folder, rate, delay=None):
+        self.folder = folder
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.path = folder / "playback.state"
+        self.last = (rate, 0, 0, 0)
+        self.delay = delay
+        self.rates = {rate}
+
+    def read(self):
+        try:
+            rate, phase, frozen, revision = map(int, self.path.read_bytes().split())
+        except (FileNotFoundError, PermissionError):
+            return self.last
+        if rate not in DELAYS or phase not in (0, self.PAUSE, self.STEP) or frozen < 0:
+            raise RuntimeError("演示控制状态无效，已停止发送指令。")
+        self.rates.add(rate)
+        self.last = rate, phase, frozen, revision
+        return self.last
+
+    def reply_deadline(self, timeout):
+        """Count only unpaused time, including across multiple pauses during one command."""
+        base = self.read()[2]
+        end = time.monotonic() + timeout
+
+        def remaining():
+            _, phase, frozen, _ = self.read()
+            if phase == self.PAUSE:
+                return 1.0
+            return end - time.monotonic() + (frozen - base) / 1e9
+
+        return remaining
+
+    def before_send(self, session, state, command):
+        started = time.monotonic()
+        previewed = None
+        while True:
+            rate, phase, _, revision = self.read()
+            if phase == self.STEP:
+                return
+            if phase == self.PAUSE:
+                if previewed != revision:
+                    label = describe_command(state, command)
+                    print(f"已暂停 · AI 下一步  {label}   [F5 继续 / F6 单步]", flush=True)
+                    tmp = self.folder / "next.tmp"
+                    try:
+                        tmp.write_text(f"{revision} {label}", encoding="utf8")
+                        tmp.replace(self.folder / "next.txt")
+                        previewed = revision
+                    except PermissionError:
+                        pass
+                wait = 0.04
+            else:
+                delay = DELAYS[rate] if self.delay is None else self.delay
+                left = delay - (time.monotonic() - started)
+                if left <= 0:
+                    return
+                wait = min(0.025, left)
+            # Retain EOF, duplicate and unsolicited-message detection during
+            # the human's pause. No extra state requests or policy calls.
+            session._expect_quiet(wait, "waiting for demo playback")
+            if not session.game.alive():
+                raise RuntimeError("演示窗口已关闭。")
 
 
 def build(launch):
@@ -27,7 +129,11 @@ def build(launch):
     if launch.sha256_file(compiler) != ECJ_SHA:
         raise RuntimeError("演示编译器与本机已验证版本不一致。")
     original = launch.RECORDER_BUILD
-    key = hashlib.sha256(original.read_bytes() + SOURCE.read_bytes()).hexdigest()
+    sources = [SOURCE, *SUPPORT]
+    digest = hashlib.sha256(original.read_bytes())
+    for source in sources:
+        digest.update(hashlib.sha256(source.read_bytes()).digest())
+    key = digest.hexdigest()
     BUILD.mkdir(exist_ok=True, parents=True)
     dest = BUILD / f"stsrecorder-demo-{key[:16]}.jar"
     receipt = dest.with_suffix(".sha256")
@@ -51,7 +157,7 @@ def build(launch):
                 cp,
                 "-d",
                 classes,
-                SOURCE,
+                *sources,
             ],
             check=True,
             timeout=60,
@@ -99,7 +205,7 @@ def prepare_profile(launch):
 
 
 @contextmanager
-def enable(launch, rate):
+def enable(launch, rate, controls=None):
     """Scope the speed extension and child environment to a single 4M demo."""
     if (
         rate not in DELAYS
@@ -114,9 +220,13 @@ def enable(launch, rate):
     demo_jar = build(launch)
     profile = prepare_profile(launch)
     original = launch.RECORDER_BUILD
-    old_rate = os.environ.get("SPIRENET_DEMO_RATE")
+    WINDOW_FILE.parent.mkdir(exist_ok=True, parents=True)
+    env = {"SPIRENET_DEMO_RATE": str(rate), "SPIRENET_DEMO_WINDOW": str(WINDOW_FILE)}
+    if controls is not None:
+        env["SPIRENET_DEMO_CONTROL"] = str(controls.folder.resolve())
+    previous = {key: os.environ.get(key) for key in env}
     try:
-        os.environ["SPIRENET_DEMO_RATE"] = str(rate)
+        os.environ.update(env)
         launch.RECORDER_BUILD = demo_jar
         verified = launch.verify_target()
         if verified["stsrecorder@truth"]["sha256"] != launch.sha256_file(demo_jar):
@@ -124,8 +234,9 @@ def enable(launch, rate):
         yield profile
     finally:
         launch.RECORDER_BUILD = original
-        if old_rate is None:
-            os.environ.pop("SPIRENET_DEMO_RATE", None)
-        else:
-            os.environ["SPIRENET_DEMO_RATE"] = old_rate
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
         launch.install_recorder()

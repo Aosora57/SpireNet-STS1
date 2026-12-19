@@ -1,16 +1,21 @@
 # 《杀戮尖塔》一代 AI 项目调研
 
+[English](related.en.md)
+
 [项目首页](../README.md) · [本项目评测](../benchmarks/ironclad/README.md) · [实战复盘](https://ahzyang.github.io/SpireNet-STS1/#run)
 
 **一代已有能从开局打到心脏的公开 AI。** 如果想直接体验高难度整局，先看 Apotheosis。如果关心在相同模拟器上怎样把学习与搜索拆开，先看 sts-ironclad-agent 和 sts-rl-agent。如果只想自动打当前战斗，Steam 创意工坊也有现成的入口。
 
-整理于 2026-12-19。按一代游戏、公开可访问、能辨认技术路径筛选。检索覆盖 GitHub 仓库与发布页、Steam 创意工坊、作者视频、技术报告和论文。下面的成绩来自各作者披露，未在这里复跑第三方程序。条目按用途排列，未穷尽所有项目。
+整理于 2026-12-19 至 20 日。按一代游戏、公开可访问、能辨认技术路径筛选。检索覆盖 GitHub 仓库与发布页、Steam 创意工坊、作者视频、技术报告和论文。下面的成绩来自各作者披露，未在这里复跑第三方程序。条目按用途排列，未穷尽所有项目。
 
 ## 整局决策与强化学习
 
 | 项目与入口 | 它怎样做决策 | 读结果时要留意什么 |
 |---|---|---|
-| [Apotheosis](https://github.com/StS-Apotheosis/Apotheosis) · [权重](https://github.com/StS-Apotheosis/Apotheosis/releases) · [报告](https://sts-apotheosis.github.io/report-001.html) | 铁甲战士，深度强化学习与 Transformer，可直接选动作，也可在推理时搜索。通过 CommunicationMod 接入本体。 | 报告给出的 A20 碎心率为贪心 93.53%（1,000 万局）、搜索 97.1%（2,048 局）。仓库首页将贪心成绩列为 93.6%，此处按报告原值。 |
+| [Apotheosis](https://github.com/StS-Apotheosis/Apotheosis) · [权重](https://github.com/StS-Apotheosis/Apotheosis/releases) · [报告](https://sts-apotheosis.github.io/report-001.html) | 铁甲战士，深度强化学习与 Transformer，贪心直接用策略网。搜索另用两张价值网，每张约 14M 参数。仓库公开运行时与权重，未提供完整训练器。通过 CommunicationMod 接入本体。 | 报告给出的 A20 碎心率为贪心 93.53%（1,000 万局）、搜索 97.1%（2,048 局）。仓库首页将贪心成绩列为 93.6%，此处按报告原值。 |
+| [Amber Eye](https://8e9f.github.io/amber_eye/) | AlphaZero 式自我对弈，使用 RNGFix。 | 作者披露用个人电脑训练约 1,380 万局，铁甲战士 A20 碎心 90 / 100。 |
+| [STS1 Combat Solver](https://github.com/Yongzhaooo/sts1-combat-solver) · [创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3814773843) | 战斗支持四角色。铁甲战士全自动模式另有局外小网络与路线规则。 | 2,442 局 A20 三钥匙碎心 73.1% 是训练期数据。独立测试表现还要另看。 |
+| [Spire Learn](https://github.com/klottick/spire-learn) | 自建环境，搜索教师蒸馏出战斗网，研究铁甲战士 A20。 | 历史第 8 轮 512 局中 191 局击败第一幕首领，第三幕通关 0 局。需看环境版本。 |
 | [sts-ironclad-agent](https://github.com/destire-mio/sts-ironclad-agent) · [r11 对照](https://github.com/destire-mio/sts-ironclad-agent/blob/main/docs/combat-solver-r11-20261119.md) | 铁甲战士，战斗外用蒸馏网络，战斗中搜索，使用 sts_lightspeed。 | 作者报告 r11 在 512 个模拟种子上 A20 碎心 59.0%。本体 501 局的 50.1% 用的是前一版战斗搜索，两组要分开看。 |
 | [sts-rl-agent](https://github.com/Jialeiv/sts-rl-agent) | 保持战斗 MCTS 相同，替换非战斗决策，附训练权重。 | 原始铁甲战士 A0 对照使用 50 个保留种子。另有独立的机器人角色实验。 |
 | [Spire AI](https://github.com/EthanH3514/slay_the_spire_ai) | 用公开信息做 AlphaZero 风格的战斗搜索，另学构筑和路线。 | 与本项目均涉及 A10 铁甲战士。作者列出的 32 局里有 11 局通过第一幕，整局通关 0 局。适合查阅分幕诊断。 |

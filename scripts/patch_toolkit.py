@@ -18,6 +18,56 @@ def patch(file, pairs):
     path.write_text(src, encoding="utf8", newline="\n")
 
 
+# Limit stop-the-world pauses in the 4M spectator JVM only. Keep the
+# existing heap limit and the stock VM arguments for all other traces.
+patch(
+    "oracle/launch.py",
+    [
+        (
+            '    logf = open(log_path, "wb")',
+            """    if os.environ.get("SPIRENET_DEMO_RATE") in ("1", "2", "3", "4") and os.environ.get("SPIRENET_DEMO_WINDOW"):
+        argv[2:2] = ["-XX:+UseG1GC", "-XX:MaxGCPauseMillis=20", "-XX:+ExplicitGCInvokesConcurrent",
+                     "-XX:ParallelGCThreads=4", "-XX:ConcGCThreads=2"]
+    logf = open(log_path, "wb")""",
+        )
+    ],
+)
+
+# Only the interactive 4M policy provides controls. All other drivers
+# keep their original wall-clock deadlines and command pacing.
+patch(
+    "oracle/run_trace.py",
+    [
+        (
+            '    sess = TruthSession(profile=profile, run_dir=out.parent / (out.stem + ".logs"))',
+            """    sess = TruthSession(profile=profile, run_dir=out.parent / (out.stem + ".logs"))
+    sess.demo_controls = getattr(policy, "demo_controls", None)""",
+        ),
+        (
+            "                if delay_s:\n                    time.sleep(delay_s)",
+            """                if sess.demo_controls is not None:
+                    sess.demo_controls.before_send(sess, state, cmd)
+                elif delay_s:
+                    time.sleep(delay_s)""",
+        ),
+    ],
+)
+patch(
+    "oracle/driver.py",
+    [
+        (
+            "        deadline = time.time() + self.reply_timeout_s",
+            """        controls = getattr(self, "demo_controls", None)
+        deadline = (controls.reply_deadline(self.reply_timeout_s) if controls is not None
+                    else time.time() + self.reply_timeout_s)""",
+        ),
+        (
+            "            remaining = deadline - time.time()",
+            "            remaining = deadline() if callable(deadline) else deadline - time.time()",
+        ),
+    ],
+)
+
 # Java Properties reads a Latin-1 stream with backslash-u escapes.
 patch(
     "oracle/launch.py",

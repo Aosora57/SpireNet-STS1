@@ -1,5 +1,7 @@
 # 项目范围与来源
 
+[English](NOTICE.en.md)
+
 这是独立研究项目，供下载、评测和接续训练。仓库仅提供研究代码、实验记录及带来源说明的数值特征。模型由本项目在一代模拟环境训练，未混入塔二预训练权重。Steam 游戏、本体资源、用户存档、Workshop 模组、第三方预训练模型和本地登录配置均不随仓库发布。
 
 - 模型参考 [YuuLuo/SpireNet](https://github.com/YuuLuo/spirenet/tree/192d5c650e8156481db515c67fc5fa182e6c7a13)。Transformer 模块和 HL-Gauss 函数位于 [blocks.py](spire1/blocks.py)，课程与训练方式有适配。保留 [上游 MIT 声明](LICENSE.spirenet)。

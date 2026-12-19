@@ -4,71 +4,83 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#09151f">
-<meta name="description" content="《杀戮尖塔》一代的铁甲战士强化学习模型。按相同种子比较三份 4M 权重，逐层查看一局 A10 实战。">
-<title>SpireNet · 杀戮尖塔一代 AI</title>
+<meta name="description" content="在 512 个种子上对比三份铁甲战士策略，逐层复盘一局 A10 实战。">
+<title data-en="SpireNet · Slay the Spire AI">SpireNet · 杀戮尖塔一代 AI</title>
 <style>$style</style>
 </head>
 <body>
 <header>
-  <nav><strong>◆ &nbsp; STS1</strong><a href="#compare">模型对照</a><a href="#run">实战复盘</a><a href="#start">本地运行</a><a href="https://github.com/ahzyang/SpireNet-STS1">GitHub ↗</a></nav>
+  <nav>
+    <strong>◆ &nbsp; STS1</strong>
+    <a href="#compare" data-en="Compare">模型对照</a>
+    <a href="#run" data-en="Replay">实战复盘</a>
+    <a href="#start" data-en="Run locally">本地运行</a>
+    <a href="https://github.com/ahzyang/SpireNet-STS1" data-path="README.en.md">GitHub ↗</a>
+    <div class="group languages" role="group" aria-label="语言 / Language">
+      <button type="button" lang="zh-CN" data-lang="zh" aria-pressed="true">中文</button>
+      <button type="button" lang="en" data-lang="en" aria-pressed="false">English</button>
+    </div>
+  </nav>
   <img src="data:image/png;base64,$banner" alt="SpireNet · Ironclad · Reinforcement Learning" width="2160" height="644">
   <div class="intro">
-    <div><h1>让 AI 玩《杀戮尖塔》一代</h1>
-    <p>铁甲战士从选路到出牌，都由同一个 426 万参数的模型决定。</p></div>
-    <a class="cta" href="https://github.com/ahzyang/SpireNet-STS1/releases/tag/ironclad-4m-20261219">下载 4M 权重 ↓</a>
+    <div><h1 data-en="Watch an AI play Slay the Spire">让 AI 玩《杀戮尖塔》一代</h1>
+    <p data-en="One 4.26M-parameter policy handles every Ironclad decision, from routing to combat.">铁甲战士从选路到出牌，都由同一个 426 万参数的模型决定。</p></div>
+    <a class="cta" href="https://github.com/ahzyang/SpireNet-STS1/releases/tag/ironclad-4m-20261220" data-en="Get the 4M policies ↓">下载 4M 权重 ↓</a>
   </div>
 </header>
 <main>
-  <noscript>请启用 JavaScript 查看逐局对照和实战曲线。<a href="https://github.com/ahzyang/SpireNet-STS1">也可阅读仓库中的表格。</a></noscript>
+  <noscript>请启用 JavaScript 查看逐局对照和实战曲线。 Enable JavaScript for interactive results. <a href="https://github.com/ahzyang/SpireNet-STS1">GitHub</a></noscript>
   <section id="compare">
     <small>01 &nbsp; / &nbsp; 512 PAIRED SEEDS</small>
-    <div class="line"><h2>同一批种子，模型会赢下哪几局？</h2>
-      <div class="group" aria-label="模拟进阶"><button data-asc="0" aria-pressed="false">A0</button><button data-asc="10" aria-pressed="true">A10</button></div>
+    <div class="line"><h2 data-en="Which seeds did each checkpoint win?">同一批种子，模型会赢下哪几局？</h2>
+      <div class="group" role="group" aria-label="模拟进阶" data-aria="Ascension"><button data-asc="0" aria-pressed="false">A0</button><button data-asc="10" aria-pressed="true">A10</button></div>
     </div>
-    <p>模拟器三幕通关，贪心决策，每局最多 4,096 步。这组种子参与了选模。点击方格，或用方向键查看同一局的三份结果。</p>
+    <p data-en="Three acts in the simulator. The policy chooses the highest-scoring legal move, with a limit of 4,096 decisions per run. These seeds informed model selection. Select a square or use the arrow keys to compare all three results.">模拟器三幕通关，贪心决策，每局最多 4,096 步。这组种子参与了选模。点击方格，或用方向键查看同一局的三份结果。</p>
     <div class="cards" id="stats"></div>
     <div class="compare">
       <div>
-        <div id="matrix" role="group" aria-label="512 个种子的胜负，按方向键切换"></div>
+        <div id="matrix" role="group" aria-label="512 个种子的胜负，按方向键切换" data-aria="Results for 512 seeds. Use the arrow keys to move."></div>
         <div id="legend"></div>
       </div>
       <div class="panel">
-        <div class="line"><span class="tag" id="seed"></span><button id="next">下一处差异 →</button></div>
-        <table><thead><tr><th>模型</th><th>结果</th><th>楼层</th><th>决策数</th></tr></thead><tbody id="details" aria-live="polite"></tbody></table>
+        <div class="line"><span class="tag" id="seed"></span><button id="next" data-en="Next difference →">下一处差异 →</button></div>
+        <table><thead><tr><th data-en="Steps">模型</th><th data-en="Result">结果</th><th data-en="Floor">楼层</th><th data-en="Decisions">决策数</th></tr></thead><tbody id="details" aria-live="polite"></tbody></table>
         <p id="observation"></p>
       </div>
     </div>
-    <p class="note">另取 78,900,000–78,900,127 复测 38 亿步模型，A10 通关 <b>109 / 128（85.16%）</b>。该组未参与本次模型选择。
-    <a href="https://github.com/ahzyang/SpireNet-STS1/tree/main/benchmarks/ironclad">查看逐局数据 ↗</a></p>
+    <p class="note"><span data-en="On a separate set of seeds (78,900,000–78,900,127), the selected 3.8B policy won">另取 78,900,000–78,900,127 复测 38 亿步模型，A10 通关</span> <b>109 / 128 (85.16%)</b> <span data-en="on A10. These seeds were excluded from checkpoint selection.">局。该组未参与本次模型选择。</span>
+    <a href="https://github.com/ahzyang/SpireNet-STS1/tree/main/benchmarks/ironclad" data-path="benchmarks/ironclad/README.en.md" data-en="Per-run data ↗">查看逐局数据 ↗</a></p>
   </section>
   <section id="run">
     <small>02 &nbsp; / &nbsp; STEAM &nbsp; · &nbsp; A10 &nbsp; · &nbsp; 3I5MLEF4R0</small>
-    <h2>一局通关，546 次出牌</h2>
-    <p>38 亿步模型的实战记录。共发出 894 条指令，895 个对局和战斗状态与模拟器一致。曲线取各层最后一次记录的生命值。选择一个点或拖动滑块查看详情。</p>
+    <h2 data-en="One win in 546 card plays">一局通关，546 次出牌</h2>
+    <p data-en="The 3.8B policy sent 894 commands to the Steam game. All 895 sampled run and combat states matched the simulator on the fields checked. The line shows the last HP recorded on each floor. Select a point or drag the slider to explore.">38 亿步模型的实战记录。共发出 894 条指令，895 个状态的对局与战斗核对字段与模拟器一致。曲线取各层最后一次记录的生命值。选择一个点或拖动滑块查看详情。</p>
     <div class="panel run">
-      <div class="line"><span class="tag">HP &nbsp; / &nbsp; 生命值</span>
-        <div class="group"><button data-floor="16">首领 Ⅰ</button><button data-floor="33">首领 Ⅱ</button><button data-floor="50">首领 Ⅲ</button></div>
+      <div class="line"><span class="tag" data-en="HIT POINTS">HP &nbsp; / &nbsp; 生命值</span>
+        <div class="group"><button data-floor="16" data-en="Boss I">首领 Ⅰ</button><button data-floor="33" data-en="Boss II">首领 Ⅱ</button><button data-floor="50" data-en="Boss III">首领 Ⅲ</button></div>
       </div>
-      <svg id="hp" viewBox="0 0 1000 168" role="img" aria-label="生命值折线图，从初始 72 点到通关 62 点"></svg>
-      <input id="floor" aria-label="实战楼层" type="range" min="0" max="50" value="16">
-      <div class="line axis"><span>起点</span><span>第一幕</span><span>第二幕</span><span>第三幕</span><span>50 层</span></div>
+      <svg id="hp" viewBox="0 0 1000 168" role="img" aria-label="生命值折线图，从初始 72 点到通关 62 点" data-aria="HP by floor, starting at 72 and finishing at 62"></svg>
+      <input id="floor" aria-label="实战楼层" data-aria="Floor in the Steam run" type="range" min="0" max="50" value="16">
+      <div class="line axis"><span data-en="Start">起点</span><span data-en="Act I">第一幕</span><span data-en="Act II">第二幕</span><span data-en="Act III">第三幕</span><span data-en="Floor 50">50 层</span></div>
       <div id="summary" aria-live="polite"></div>
     </div>
-    <p class="note">本体在第 50 层首领战后记录通关画面。模拟器继续计入结算层，显示第 51 层。这是单局示例。<a href="https://github.com/ahzyang/SpireNet-STS1/blob/main/benchmarks/ironclad/steam-a10.json">查看逐层摘要 ↗</a></p>
+    <p class="note"><span data-en="The Steam game shows victory after the boss on floor 50. The simulator counts settlement as floor 51. This is one example run.">本体在第 50 层首领战后记录通关画面。模拟器继续计入结算层，显示第 51 层。这是单局示例。</span> <a href="https://github.com/ahzyang/SpireNet-STS1/blob/main/benchmarks/ironclad/steam-a10.json" data-en="Floor data ↗">查看逐层摘要 ↗</a></p>
   </section>
   <section id="start">
     <small>03 &nbsp; / &nbsp; RUN LOCALLY</small>
-    <h2>在自己的 CPU 上跑一局</h2>
-    <p>Windows x64 安装 uv 或 Python 3.12，下载并解压快速包，双击 <b>SpireNet.cmd</b>，选择 1。首次安装需联网。Linux 和 AI 助手可用下方指南。此页面仅展示已有对局。</p>
+    <h2 data-en="Run a game on your CPU">在自己的 CPU 上跑一局</h2>
+    <p data-en="On Windows x64, install uv or Python 3.12, extract the bundle, double-click SpireNet.cmd and choose 1. First setup requires internet. For Linux and automation, follow the guides below. This page displays recorded runs.">Windows x64 安装 uv 或 Python 3.12，下载并解压快速包，双击 SpireNet.cmd，选择 1。首次安装需联网。Linux 和 AI 助手可用下方指南。此页面仅展示已有对局。</p>
+    <p data-en="Optional Steam playback has a Chinese overlay. Focus the game window. F1–F4 set speed, F5 pauses or resumes, F6 advances one command and F7 toggles a pause at card rewards.">可选 Steam 实战支持交互控制。聚焦游戏窗口后，F1–F4 调速，F5 暂停或继续，F6 单步，F7 切换奖励选牌暂停。</p>
     <div class="links">
-      <a class="cta" href="https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261219/SpireNet-Windows-x64.zip">Windows 快速包 ↓</a>
-      <a href="https://github.com/ahzyang/SpireNet-STS1#quickstart">安装指南 ↗</a>
-      <a href="https://github.com/ahzyang/SpireNet-STS1/blob/main/AGENTS.md">AI 助手 ↗</a>
-      <a href="https://github.com/ahzyang/SpireNet-STS1/blob/main/docs/related.md">同类项目 ↗</a>
+      <a class="cta" href="https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261220/SpireNet-Windows-x64.zip" data-en="Windows bundle ↓">Windows 快速包 ↓</a>
+      <a href="https://github.com/ahzyang/SpireNet-STS1#quickstart" data-path="README.en.md#quickstart" data-en="Setup ↗">安装指南 ↗</a>
+      <a href="https://github.com/ahzyang/SpireNet-STS1/blob/main/docs/windows.md#steam" data-path="docs/windows.en.md#steam" data-en="Steam playback ↗">实战指南 ↗</a>
+      <a href="https://github.com/ahzyang/SpireNet-STS1/blob/main/AGENTS.zh-CN.md" data-path="AGENTS.md" data-en="AI agents ↗">AI 助手 ↗</a>
+      <a href="https://github.com/ahzyang/SpireNet-STS1/blob/main/docs/related.md" data-path="docs/related.en.md" data-en="Related work ↗">同类项目 ↗</a>
     </div>
   </section>
 </main>
-<footer>SpireNet-STS1 &nbsp; / &nbsp; 非官方研究项目 &nbsp; · &nbsp; <a href="https://github.com/ahzyang/SpireNet-STS1/blob/main/NOTICE.md">来源与许可</a></footer>
+<footer><span data-en="SpireNet-STS1 / Independent research project">SpireNet-STS1 / 非官方研究项目</span><a href="https://github.com/ahzyang/SpireNet-STS1/blob/main/NOTICE.md" data-path="NOTICE.en.md" data-en="Credits and licenses">来源与许可</a></footer>
 <script type="application/json" id="data">$payload</script>
 <script>$code</script>
 </body>

@@ -1,22 +1,24 @@
-[![SpireNet · Slay the Spire I · Ironclad reinforcement learning](docs/assets/spire.png)](https://ahzyang.github.io/SpireNet-STS1/)
+[![SpireNet · Slay the Spire I · Ironclad reinforcement learning](docs/assets/spire.png)](https://ahzyang.github.io/SpireNet-STS1/?lang=zh)
 
 <div align="center">
 
-**[在线查看对局](https://ahzyang.github.io/SpireNet-STS1/)　·　[下载源码 ZIP](https://github.com/ahzyang/SpireNet-STS1/archive/refs/tags/ironclad-4m-20261219.zip)　·　[模型权重](https://github.com/ahzyang/SpireNet-STS1/releases/tag/ironclad-4m-20261219)　·　[AI 助手指南](AGENTS.md)　·　[English](README.en.md)**
+**[在线查看对局](https://ahzyang.github.io/SpireNet-STS1/?lang=zh)　·　[下载源码 ZIP](https://github.com/ahzyang/SpireNet-STS1/archive/refs/tags/ironclad-4m-20261220.zip)　·　[模型权重](https://github.com/ahzyang/SpireNet-STS1/releases/tag/ironclad-4m-20261220)　·　[AI 助手指南](AGENTS.zh-CN.md)　·　[English](README.en.md)**
 
 </div>
 
 # SpireNet-STS1 · 杀戮尖塔一代 AI
 
-从第一层的路线到最后一战的出牌，**一个 426 万参数的模型**控制铁甲战士。它自己选牌、在商店购物、处理事件、在营火休息或升级。推理在本机 CPU 上完成，无需 API 密钥、显卡或 Steam。
+从第一层的路线到最后一战的出牌，**一个 426 万参数的模型**控制铁甲战士。它自己选牌、在商店购物、处理事件、在营火休息或升级。模拟推理在本机 CPU 上完成，无需 API 密钥、显卡或 Steam。
 
-**先看看它怎么打。** [打开这局 A10 实战](https://ahzyang.github.io/SpireNet-STS1/#run)，拖到第 16 层。铁甲战士打完首领只剩 25 点生命，拿到了「岿然不动」。继续拖到第 50 层，可以看到它用 37 张牌的牌组通关，剩余 62 点生命。
+**下载约 17 MB 的权重就能研究它的决策。** [对照 512 个种子](https://ahzyang.github.io/SpireNet-STS1/?lang=zh#compare)，[导出动作与路线](benchmarks/ironclad/README.md)，或用[早期训练断点](TEAM_GUIDE.md)恢复 PPO 训练。模型选定后，在另一组 A10 三幕模拟中通关 [109 / 128 局](benchmarks/ironclad/recheck-a10.json)。
+
+**先看看它怎么打。** [打开这局 A10 实战](https://ahzyang.github.io/SpireNet-STS1/?lang=zh#run)，拖到第 16 层。铁甲战士打完首领只剩 25 点生命，拿到了「岿然不动」。继续拖到第 50 层，可以看到它用 37 张牌的牌组通关，剩余 62 点生命。
 
 | 想做什么 | 从这里开始 |
 |---|---|
-| 不安装，直接看结果 | [逐种子比较三份模型](https://ahzyang.github.io/SpireNet-STS1/#compare) · [下载离线展示页](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261219/SpireNet-explorer.html) |
+| 不安装，直接看结果 | [逐种子比较三份模型](https://ahzyang.github.io/SpireNet-STS1/?lang=zh#compare) · [下载离线展示页](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261220/SpireNet-explorer.html) |
 | 在电脑上模拟一局 | [快速开始](#quickstart) · Windows 双击 `SpireNet.cmd`，Linux 运行安装脚本 |
-| 看 AI 操作 Steam 本体 | [Windows 实战配置](docs/windows.md#steam) · 自备游戏和模组，可选 A0–A20 和 1–4 倍速 |
+| 看 AI 操作 Steam 本体 | [Windows 实战配置](docs/windows.md#steam) · 自备游戏和模组，可选 A0–A20，F1–F4 调速、F5 暂停、F6 单步、F7 切换选牌暂停 |
 | 评测、续训或开发 | [评测方法](benchmarks/ironclad/) · [续训指南](TEAM_GUIDE.md) · [同类项目调研](docs/related.md) |
 
 <a id="quickstart"></a>
@@ -26,8 +28,8 @@
 ### Windows x64
 
 1. 安装 [uv](https://docs.astral.sh/uv/getting-started/installation/) 或 [64 位 Python 3.12](https://www.python.org/downloads/windows/)。已有其中之一即可。
-2. [下载 Windows 快速包](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261219/SpireNet-Windows-x64.zip)，完整解压到无空格目录，例如 `D:\SpireNet`。已包含模拟器、推荐权重和离线展示页。
-3. 双击 **[SpireNet.cmd](SpireNet.cmd)**。首次运行自动建立 `.venv`、联网安装 Python 依赖并校验权重。菜单选 **1**，回车使用 38 亿步模型和 A10，随机跑一局。使用源码 ZIP 或 `git clone` 时安装器还会下载编译器并构建模拟器。
+2. [下载 Windows 快速包](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261220/SpireNet-Windows-x64.zip)，完整解压到无空格目录，例如 `D:\SpireNet`。已包含模拟器、推荐权重和离线展示页。
+3. 双击 **[SpireNet.cmd](SpireNet.cmd)**。输入 `5` 可切换中英文菜单。首次运行自动建立 `.venv`、联网安装 Python 依赖并校验权重。菜单选 **1**，回车使用 38 亿步模型和 A10，随机跑一局。使用源码 ZIP 或 `git clone` 时安装器还会下载编译器并构建模拟器。
 
 要在 PowerShell 中跑固定种子或交给 AI 调用，进入已解压的目录后执行以下命令。详情见 [CMD 参数、菜单与故障处理](docs/windows.md)。
 
@@ -55,15 +57,15 @@ bash setup-linux.sh
 
 | 铁甲战士 4M | A0 通关 | A10 通关 | A10 平均楼层 | 用途 |
 |---|---:|---:|---:|---|
-| [3,800,085,888 步](benchmarks/ironclad/3800085888.json) | 487 / 512 · 95.12% | **442 / 512 · 86.33%** | **48.56** | [默认推理](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261219/policy-3800085888.pt) |
-| [3,900,011,904 步](benchmarks/ironclad/3900011904.json) | 481 / 512 · 93.95% | 435 / 512 · 84.96% | 47.89 | [中间对照](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261219/policy-3900011904.pt) |
-| [4,000,093,568 步](benchmarks/ironclad/4000093568.json) | **489 / 512 · 95.51%** | 441 / 512 · 86.13% | 48.38 | [后期对照](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261219/policy-4000093568.pt) |
+| [3,800,085,888 步](benchmarks/ironclad/3800085888.json) | 487 / 512 · 95.12% | **442 / 512 · 86.33%** | **48.56** | [默认推理](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261220/policy-3800085888.pt) |
+| [3,900,011,904 步](benchmarks/ironclad/3900011904.json) | 481 / 512 · 93.95% | 435 / 512 · 84.96% | 47.89 | [中间对照](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261220/policy-3900011904.pt) |
+| [4,000,093,568 步](benchmarks/ironclad/4000093568.json) | **489 / 512 · 95.51%** | 441 / 512 · 86.13% | 48.38 | [后期对照](https://github.com/ahzyang/SpireNet-STS1/releases/download/ironclad-4m-20261220/policy-4000093568.pt) |
 
 同一训练轨迹，各档复用 62,000,000–62,000,511，贪心选择最高分合法动作，最多 4,096 步，截断计入总局数。这组种子参与了选模。两版 A10 只差 1 局，无法据此判定哪版在新种子上更强。
 
-[![512 个 A10 种子中，38 亿与 40 亿步模型共同通关 402 局，仅前者通关 40 局，仅后者通关 39 局，均未通关 31 局。](docs/assets/paired.png)](https://ahzyang.github.io/SpireNet-STS1/#compare)
+[![512 个 A10 种子中，38 亿与 40 亿步模型共同通关 402 局，仅前者通关 40 局，仅后者通关 39 局，均未通关 31 局。](docs/assets/paired.png)](https://ahzyang.github.io/SpireNet-STS1/?lang=zh#compare)
 
-[点开对照图](https://ahzyang.github.io/SpireNet-STS1/#compare)可以从种子 `62000004` 开始，查看三版各自停在哪一层。只想核对表格，用系统 Python 运行 `python scripts/verify_results.py` 即可，无需安装 PyTorch。[复跑评测和导出动作](benchmarks/ironclad/README.md)
+[点开对照图](https://ahzyang.github.io/SpireNet-STS1/?lang=zh#compare)可以从种子 `62000004` 开始，查看三版各自停在哪一层。只想核对表格，用系统 Python 运行 `python scripts/verify_results.py` 即可，无需安装 PyTorch。[复跑评测和导出动作](benchmarks/ironclad/README.md)
 
 ## 下载、评测与续训
 

@@ -168,9 +168,7 @@ def main():
     p.add_argument("--policy", type=Path, required=True, help="A verified Ironclad policy export")
     p.add_argument("--seed", type=int, default=73000005)
     p.add_argument("--asc", type=int, choices=range(21), help="Demo ascension override")
-    p.add_argument(
-        "--speed", type=int, choices=range(1, 5), help="Fixed updates per rendered gameplay frame"
-    )
+    p.add_argument("--speed", type=int, choices=range(1, 5), help="Initial speed for interactive playback")
     p.add_argument("--watch", action="store_true")
     p.add_argument(
         "--greedy",
@@ -206,15 +204,18 @@ def main():
     out = finished = None
     try:
         if args.watch:
-            from demo_runtime import DELAYS, enable
+            from demo_runtime import DELAYS, DemoControls, enable
 
             os.environ["STS_RECORDER_PLAYTIME"] = "1000"
             delay = args.delay if args.delay is not None else DELAYS[args.speed or 1]
-            runtime = enable(launch, args.speed) if args.speed else nullcontext(c.profile)
-            if args.speed:
-                tag += f"-{args.speed}x"
-                print(f"简体中文，初始窗口 1600 × 900，可拖边框缩放，{args.speed} 倍速。", flush=True)
             out = ROOT / "results" / f"online-{time.time_ns()}.jsonl"
+            runtime = nullcontext(c.profile)
+            if args.speed:
+                agent.demo_controls = DemoControls(out.with_suffix(".logs"), args.speed, args.delay)
+                runtime = enable(launch, args.speed, agent.demo_controls)
+                tag += f"-{args.speed}x"
+                print(f"简体中文，自动恢复窗口，帧率随屏幕和负载调整，{args.speed} 倍速。", flush=True)
+                print("聚焦游戏窗口，F1–F4 倍速，F5 暂停或继续，F6 单步，F7 切换奖励选牌暂停。", flush=True)
             print("Trace", out, flush=True)
             with runtime as profile:
                 run_trace.record(
@@ -291,7 +292,7 @@ def main():
                     c.seed_str,
                     asc,
                     ck["samples"],
-                    args.speed,
+                    args.speed if len(agent.demo_controls.rates) == 1 else f"动态（起始{args.speed}）",
                     out,
                     status,
                     finished,

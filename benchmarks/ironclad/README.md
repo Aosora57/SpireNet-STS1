@@ -1,5 +1,7 @@
 # 铁甲战士 4M 评测记录
 
+[English](README.en.md)
+
 [首页](../../README.md) · [逐种子对照](https://ahzyang.github.io/SpireNet-STS1/#compare) · [发布清单](../../config/releases.json) · [训练起点与续训](../../TEAM_GUIDE.md)
 
 ## 复核顺序

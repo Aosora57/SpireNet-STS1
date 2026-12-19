@@ -64,3 +64,14 @@ footer{padding:20px 0 40px;justify-content:center;gap:0;border-top:1px solid var
   .run button{font-size:12px;padding:6px}
   #summary p{font-size:13px}small{letter-spacing:.06em}
 }
+
+footer{gap:12px}
+.languages{gap:3px}
+.languages button{font-size:13px}
+@media(max-width:680px){
+  nav{padding:14px 0;gap:10px}
+  nav strong{display:block;order:-2;margin-right:auto}
+  .languages{order:-1}
+  nav:before{content:"";flex-basis:100%;height:0}
+}
+@media(max-width:420px){nav{font-size:12px;gap:6px}#details td,th{font-size:12px;padding:8px 2px}}
