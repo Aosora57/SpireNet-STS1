@@ -40,14 +40,20 @@ def kick_weight(step, release, fade):
     return 1.0 if release is None else max(0.0, 1.0 - (step - release + 1) / fade)
 
 
-def kick_terms(z, t, x, legal, w, count):
+def kick_terms(z, t, x, legal, w, count, *, a10_only=False):
     # Both base policies use the same committed slots, before exploration or temperature.
     smooth = (x[:, 6:7] == 1).float() * 0.05
     q = t["logits"].masked_fill(~legal, -torch.inf).float().softmax(1)
     q = q * (1.0 - smooth) + smooth * legal.float() / legal.sum(1, keepdim=True)
     lp = z["logits"].float().log_softmax(1).masked_fill(~legal, 0)
+    value_error = (t["value"] - z["value"]).square()
+    if a10_only:
+        # Keep global minibatch denominators on both GPUs. Zero BOTH terms outside A10.
+        guided = x[:,5]==10
+        w = w*guided
+        value_error = value_error*guided
     pi = ((q * (q.clamp_min(1e-30).log() - lp)).sum(1) * w).sum()
-    value = (t["value"] - z["value"]).square().sum() / count
+    value = value_error.sum() / count
     return pi, value
 
 
@@ -65,7 +71,7 @@ def normalize(d):
     return choices
 
 
-def backward(net, z, d, w, tot_known, tot_hp, batch_size, args, distil, kick, teacher):
+def backward(net, z, d, w, tot_known, tot_hp, batch_size, args, distil, kick, teacher, teacher_layout=None):
     """Contributions use denominators from the full minibatch across all workers."""
     x, legal, A = d["obs"], d["legal"], d["adv"]
     p = rollout_dist(z["logits"], legal, x, args.s49)
@@ -87,16 +93,24 @@ def backward(net, z, d, w, tot_known, tot_hp, batch_size, args, distil, kick, te
     hp = (z["hp_pred"] - d["hp_y"]).square()
     aux = ((win + floors) * d["known"]).sum() / tot_known + (hp * d["resolved"]).sum() / tot_hp
     loss = 0.5 * vf + 0.1 * aux
+    if "turn_outcomes" in z:
+        from .turn import outcome_loss
+        loss = loss + 0.12 * outcome_loss(z,d,tot_hp)
     if args.s49:
         loss = loss + 0.15 * (win * d["known"]).sum() / tot_known
     if not distil:
         loss = loss - gain - ent_bonus + regularizer
     kpi = kv = vf.new_zeros(())
-    if kick > 0:
+    # Captured S49 graphs read a scalar buffer. A distinct PPO graph avoids
+    # executing the teacher at all when the fade reaches zero.
+    if torch.is_tensor(kick) or kick > 0:
         with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=args.bf16):
-            t = teacher(x, legal)
-        kpi, kv = kick_terms(z, t, x, legal, w, batch_size)
-        loss = loss + kick * (kpi + 0.25 * kv)
+            t = teacher(x, legal, teacher_layout) if teacher_layout is not None else teacher(x, legal)
+        kpi, kv = kick_terms(z, t, x, legal, w, batch_size, a10_only=getattr(args,"a20_mix",False))
+        # S49's value coefficient multiplies half the squared value error.
+        loss = loss + kick * (
+            getattr(args, "kick_pi", 1.0) * kpi + (0.5 * getattr(args, "kick_v", 0.5)) * kv
+        )
     loss.backward()
     return torch.stack(
         [
@@ -146,12 +160,14 @@ def summarize(metrics):
     return result
 
 
-def learn(net, ema, opt, sample, args, step, teacher=None, kick=0.0, fast=None):
+def learn(net, ema, opt, sample, args, step, teacher=None, kick=0.0, fast=None, *, gate=None):
     distil = args.s49 and args.phase == 0
     if fast is not None:
         from .fast import fits
 
         small = fits(sample["obs"], sample["legal"], fast.layout)
+    if gate is not None:
+        gate("transfer")
     d = {k: t.to(args.device) for k, t in sample.items() if k in FIELDS}
     choices = normalize(d)
     A = d["adv"]
@@ -180,6 +196,8 @@ def learn(net, ema, opt, sample, args, step, teacher=None, kick=0.0, fast=None):
                     )
                 fast_n = int(ok.sum())
             for pos, ix in enumerate(ids.split(args.micro)):
+                if gate is not None:
+                    gate("microbatch")
                 x = d["obs"][ix]
                 legal = d["legal"][ix]
                 w = choices[ix].float() / denom
@@ -194,6 +212,8 @@ def learn(net, ema, opt, sample, args, step, teacher=None, kick=0.0, fast=None):
                     backward(net, z, piece, w, tot_known, tot_hp, len(ids), args, distil, kick, teacher)
                 )
             scores = torch.stack(parts).sum(0).tolist()
+            if gate is not None:
+                gate("optimizer")
             row, scale = apply_step(net, ema, opt, args, scores, scale, distil)
             metrics.append(row)
             if (args.s49 or fast is not None) and not distil and scores[5] > 0.03:

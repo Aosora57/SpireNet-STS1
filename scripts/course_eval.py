@@ -42,7 +42,10 @@ def evaluate(path):
 
     start = time.monotonic()
     ck = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
-    assert ck["panel"] == int(path.stem.split("-")[1])
+    if path.name.startswith("milestone-"):
+        assert ck["samples"] // 100_000_000 == int(path.stem.split("-")[1])
+    else:
+        assert ck["panel"] == int(path.stem.split("-")[1])
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     out = dict(
         version=PANEL_VERSION,
@@ -62,7 +65,7 @@ def evaluate(path):
     )
     jobs = [(path, SEED + i, asc) for asc in (0, 10) for i in range(0, N, 128)]
     # Low-priority workers. No CUDA contexts in the parent or child processes.
-    with ProcessPoolExecutor(max_workers=8, mp_context=multiprocessing.get_context("spawn")) as pool:
+    with ProcessPoolExecutor(max_workers=int(os.environ.get("S49_EVAL_WORKERS", "8")), mp_context=multiprocessing.get_context("spawn")) as pool:
         chunks = list(pool.map(part, jobs))
     for a in (0, 10):
         rows = [r for j, chunk in zip(jobs, chunks) if j[2] == a for r in chunk]

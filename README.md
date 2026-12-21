@@ -1,3 +1,7 @@
+> **19M 训练分支 · A10**　[从 583,057,408 步续训，含 Windows 和 Linux 命令](TRAINING19.md)　·　[下载完整断点和教师权重](https://github.com/ahzyang/SpireNet-STS1/releases/tag/s49-19m-583057408)
+>
+> 接手续训请先用 Python 3.12 运行 `python setup19.py`。下方原版 4M 演示流程使用另外的环境和模型。
+
 [![SpireNet · Slay the Spire I · Ironclad reinforcement learning](docs/assets/spire.png)](https://ahzyang.github.io/SpireNet-STS1/?lang=zh)
 
 # SpireNet-STS1 · 杀戮尖塔一代 AI

@@ -32,12 +32,26 @@ def bucket_tags(n, a):
     return tags
 
 
-def bucket_plan(order, tiers, micro, share=0):
+def next_lr_ceiling(current, peak):
+    """Conservative cap for the next rollout, in addition to the within-batch KL brake."""
+    import math
+    if not (0.25 <= current <= 1.0 and math.isfinite(peak)):
+        raise ValueError("Invalid KL feedback state")
+    if peak > 0.03:
+        return max(0.25, 0.5 * current)
+    if peak > 0.018:
+        return max(0.25, 0.8 * current)
+    if peak < 0.010:
+        return min(1.0, 1.06 * current)
+    return current
+
+
+def bucket_plan(order, tiers, micro, share=0, wide=128):
     """Partition one minibatch, pushing remainders upward without dropping or repeating rows."""
     tags = tiers[order]
     rest = order[:0]
     parts = []
-    for tag, size in enumerate((micro, micro, 128, 64)):
+    for tag, size in enumerate((micro, micro, wide, 64)):
         values = np.concatenate((order[tags == tag], rest))
         end = len(values) // size * size
         parts.append(values[:end].reshape(-1, size))
@@ -51,6 +65,28 @@ def bucket_plan(order, tiers, micro, share=0):
         parts[idx] = parts[idx][n:]
         quota -= n
     return parts, np.concatenate(taken), tail
+
+
+@torch.no_grad()
+def flat_step(weights, grad, average, opt, args, scores, scale):
+    """Same task-specific KL brake and AdamW states, one vector norm and one EMA kernel."""
+    brake = 0.004 if getattr(args, "s49", False) else 0.01
+    scale = min(scale, brake / max(brake, scores[5]))
+    for group in opt.param_groups:
+        group["lr"] = args.lr * scale
+        if "turn_role" in group:
+            from .turn import multiplier
+            group["lr"] *= multiplier(group,opt.param_groups[0]["ema_steps"])
+    norm = torch.linalg.vector_norm(grad)
+    if not torch.isfinite(norm):
+        raise FloatingPointError("non-finite flat gradient")
+    grad.mul_((1.0 / (norm + 1e-6)).clamp_max_(1.0))
+    opt.step()
+    group = opt.param_groups[0]
+    count = group.get("ema_steps", 0)
+    average.lerp_(weights, s36.ema_rate(args.ema, count))
+    group["ema_steps"] = count + 1
+    return scores + [float(norm), scale], scale
 
 
 def from_counts(n, a, short=SHORT):
@@ -100,20 +136,29 @@ def flat_parameters(model):
 
 
 class AsyncPair:
-    def __init__(self, net, args, sample, ema, acting):
+    def __init__(self, net, args, sample, ema, acting, *, pace=None):
+        self.pace = pace
+        if pace is not None and (args.actor_gpu or not args.bucket_step or args.shard_percent or args.pipeline):
+            raise ValueError("Paced replay requires an unsharded synchronous bucket learner")
         self.short = TIGHT if getattr(args, "tight_step", False) else SHORT
         if not fits(sample[0][:1], sample[1][:1], self.short).all():
             raise ValueError("Initial observation does not fit the short graph")
         self.args = args
         self.bucketed = getattr(args, "bucket_step", False)
         self.single = args.actor_gpu == 0
-        if not self.single:
+        self.solo_overlap = self.single and getattr(args, "solo_overlap", False)
+        if not self.single or self.solo_overlap:
             self.source = flat_parameters(ema)
             self.target = flat_parameters(acting)
         cfg = copy.copy(args)
         cfg.micro = min(128, max(32, args.micro // 2))
+        self.wide_learner = getattr(args, "wide_learner", False)
+        if self.wide_learner:
+            cfg.micro = 256
         self.wide = cfg.micro
-        self.worker = w = Worker(net, cfg, sample, WIDE)
+        limited = self.bucketed and not self.single and bool(getattr(args, "learner_mib", None))
+        shapes = ((args.micro, self.short), (args.micro, SMALL), (64, LARGE)) if limited else ()
+        self.worker = w = Worker(net, cfg, sample, WIDE, prewarm=shapes, pace=pace)
         self.short_ids = torch.arange(args.micro, device=w.device)
         self.short_graph = w.capture(self.short_ids, self.short)
         if self.bucketed:
@@ -142,14 +187,20 @@ class AsyncPair:
             return
         # The pinned host memory is reused only after the previous transfer has completed.
         self.host = {k: torch.empty_like(v, device="cpu", pin_memory=True) for k, v in w.data.items()}
-        self.next = {k: torch.empty_like(v) for k, v in w.data.items()}
+        # On a capped learner, stage in pinned RAM and upload directly in accept().
+        # upload.wait_stream and helper_copy fence both consumers before host reuse.
+        self.next = self.host if limited else {k: torch.empty_like(v) for k, v in w.data.items()}
         self.upload = torch.cuda.Stream(device=w.device)
         self.upload.wait_stream(torch.cuda.current_stream(w.device))
         self.pending = None
         self.current = None
 
+    @torch.no_grad()
     def snapshot(self):
-        self.target.copy_(self.source)
+        # The rollout model is a distinct frozen copy. Never rebind self.source:
+        # flat_step always maintains the checkpoint/evaluation EMA there.
+        online = getattr(self.args, "acting_weights", "ema") == "online"
+        self.target.copy_(self.worker.weights if online else self.source)
 
     def stage(self, sample):
         """Producer, invoked exactly once at the end of each actor fragment."""
@@ -160,7 +211,8 @@ class AsyncPair:
                 self.helper_copy.synchronize()
             for k in s36.FIELDS:
                 self.host[k].copy_(sample[k])
-                self.next[k].copy_(self.host[k], non_blocking=True)
+                if self.next is not self.host:
+                    self.next[k].copy_(self.host[k], non_blocking=True)
             tiers = sample.get("_tiers")
             if tiers is None:
                 sizes = lengths(sample["obs"], sample["legal"])
@@ -188,7 +240,7 @@ class AsyncPair:
 
     def bucket_minibatch(self, order, tiers, counts):
         w = self.worker
-        blocks, extra, tail = bucket_plan(order, tiers, self.args.micro, self.args.shard_percent)
+        blocks, extra, tail = bucket_plan(order, tiers, self.args.micro, self.args.shard_percent, self.wide)
         packed = np.concatenate([a.ravel() for a in blocks] + [tail])
         ids = torch.from_numpy(packed).to(w.device, non_blocking=True)
         if len(extra):
@@ -208,13 +260,21 @@ class AsyncPair:
         pos = 0
         for part, (buffer, graph) in zip(blocks, self.bucket_graphs):
             for group in ids[pos : pos + part.size].view(part.shape).unbind():
+                if self.pace is not None:
+                    self.pace("microbatch")
                 buffer.copy_(group)
                 graph.replay()
+                if self.pace is not None:
+                    self.pace.finish()
             pos += part.size
             self.fast += len(part)
         if len(tail):
             for ix in ids[pos:].split(64):
+                if self.pace is not None:
+                    self.pace("tail")
                 w.accumulate(ix, None)
+                if self.pace is not None:
+                    self.pace.finish()
                 self.slow += 1
         if len(extra):
             with torch.cuda.device(h.device), torch.cuda.stream(self.helper_stream):
@@ -275,9 +335,11 @@ class AsyncPair:
         self.fast += n_short // self.args.micro + len(wide)
         return w.stats.tolist(), n_short, wide.size, dynamic.size
 
-    def learn(self, ema, opt, sample):
+    def learn(self, ema, opt, sample, *, team=None):
         w = self.worker
         d = w.data
+        if self.pace is not None:
+            self.pace("transfer")
         if self.single:
             started = time.monotonic()
             tiers = sample.get("_tiers")
@@ -291,7 +353,7 @@ class AsyncPair:
                 raise RuntimeError("accept the staged rollout before learning")
             tiers, staging_s = self.current
             self.current = None
-        choices = s36.normalize(d)
+        choices = s36.normalize(d) if team is None else team.normalize(d)
         self.assisted = 0
         if self.helper is not None:
             # Copy after global advantage normalization, before any learner writes.
@@ -300,34 +362,73 @@ class AsyncPair:
                 for k, v in d.items():
                     if not self.bucketed or k == "adv":
                         self.helper.data[k].copy_(v, non_blocking=True)
-        metrics, scale = [], 1.0
+        if self.pace is not None:
+            self.pace.finish()
+        feedback = getattr(self.args, "kl_feedback", False)
+        ceiling = opt.param_groups[0].get("rollout_lr_cap", 1.0) if feedback else 1.0
+        metrics, scale = [], ceiling
         n_short = n_wide = n_dynamic = 0
         for _ in range(self.args.epochs):
             order = torch.randperm(len(choices), device=w.device)
             host_order = order.cpu().numpy()
-            for begin in range(0, len(order), self.args.batch):
-                ids = order[begin : begin + self.args.batch]
-                counts = torch.stack(
-                    (
-                        choices[ids].sum().float(),
-                        d["known"][ids].sum(),
-                        d["resolved"][ids].sum(),
-                        d["adv"].new_full((), len(ids)),
-                    )
-                ).clamp_min_(1)
+            width = self.args.batch if team is None else team.width(self.args.batch)
+            totals = None if team is None else team.counts(d, choices, order, width)
+            for j, begin in enumerate(range(0, len(order), width)):
+                ids = order[begin : begin + width]
+                if totals is None:
+                    counts = torch.stack(
+                        (
+                            choices[ids].sum().float(),
+                            d["known"][ids].sum(),
+                            d["resolved"][ids].sum(),
+                            d["adv"].new_full((), len(ids)),
+                        )
+                    ).clamp_min_(1)
+                else:
+                    counts = totals[j]
                 scores, n, m, r = self.minibatch(host_order[begin : begin + len(ids)], tiers, counts)
+                if team is not None:
+                    scores = team.merge(w.grad, scores)
                 n_short += n
                 n_wide += m
                 n_dynamic += r
-                row, scale = s36.apply_step(w.net, ema, opt, self.args, scores, scale, False)
+                if self.pace is not None:
+                    self.pace("optimizer")
+                if self.wide_learner or self.solo_overlap:
+                    row, scale = flat_step(w.weights, w.grad, self.source, opt, self.args, scores, scale)
+                else:
+                    row, scale = s36.apply_step(w.net, ema, opt, self.args, scores, scale, False)
+                if self.pace is not None:
+                    self.pace.finish()
                 metrics.append(row)
+                pending = getattr(self, "publish_pending", None)
+                if pending is not None and len(metrics) == self.args.publish_after:
+                    pending()
+                    self.publish_pending = None
                 if scores[5] > 0.03:
                     break
         w.check_storage()
         if self.helper is not None:
             self.helper.check_storage()
+        detail = {}
+        if feedback:
+            opt.param_groups[0]["rollout_lr_cap"] = next_lr_ceiling(
+                ceiling, max(m[5] for m in metrics)
+            )
+        if getattr(self.args, "lag_stats", False):
+            detail = {
+                "lr_ceiling": ceiling, "kl_feedback": feedback,
+                "first_kl": metrics[0][5], "max_kl": max(m[5] for m in metrics),
+                "last_kl": metrics[-1][5], "kl_stop": metrics[-1][5] > 0.03,
+                "mb_kl": [round(m[5], 8) for m in metrics],
+                "mb_lr": [self.args.lr * m[-1] for m in metrics],
+                "base_lr": self.args.lr, "kick_pi": self.args.kick_pi,
+                "kick_v": self.args.kick_v, "acting_weights": self.args.acting_weights,
+                "publish_after": self.args.publish_after,
+            }
         return dict(
             s36.summarize(metrics),
+            **detail,
             minibatches=len(metrics),
             staging_s=round(staging_s, 4),
             short_rows=n_short,

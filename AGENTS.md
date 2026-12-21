@@ -1,3 +1,5 @@
+> **Training branch · 19M A10**  [Resume from 583,057,408 steps](TRAINING19.md) · [Release assets](https://github.com/ahzyang/SpireNet-STS1/releases/tag/s49-19m-583057408). Use Python 3.12 and `python setup19.py` in a fresh checkout of this branch. Then run `.venv19/bin/python training19.py train --gpu 0 --updates 2` on Linux or `.\.venv19\Scripts\python.exe training19.py train --gpu 0 --updates 2` on Windows, replacing 0 with the assigned physical GPU. For continuous training omit `--updates 2` and run `training19.py watch` separately with the same interpreter. The 4M instructions below are for the original demo.
+
 # SpireNet-STS1 for automation
 
 [简体中文](AGENTS.zh-CN.md)

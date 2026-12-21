@@ -1,0 +1,21 @@
+{
+  "step": 7492,
+  "samples": 583057408,
+  "episodes": 1330095,
+  "ema_steps": 72546,
+  "engine": "f45634933959aa2c8159cf4a7366190fbed3f8d2",
+  "snapshot": "2026-12-21 08:34:05 +0800",
+  "files": [
+    {
+      "name": "resume-19m-583057408.pt",
+      "size": 311272141,
+      "sha256": "8f7a8332bd2772aadd8f15e3d1db2503c53eebe348a5ba6a834eb57ed996f017"
+    },
+    {
+      "name": "teacher-3800085888.pt",
+      "size": 17095650,
+      "sha256": "72f22c6c94043cb6c13eb9f35e640f49895cc6d462b850fe7c8c64cb233dcf9e"
+    }
+  ],
+  "tag": "s49-19m-583057408"
+}

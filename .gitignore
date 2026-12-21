@@ -26,3 +26,5 @@ results/
 *.pem
 *.key
 .DS_Store
+
+.venv19*/

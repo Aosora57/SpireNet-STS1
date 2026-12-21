@@ -7,7 +7,7 @@ import torch
 
 
 @torch.no_grad()
-def freeze(obj):
+def freeze(obj, *, lean=False):
     """Copy dense tensors in groups, preserving every tensor's shape, dtype and values."""
     chunks = defaultdict(list)
 
@@ -26,7 +26,18 @@ def freeze(obj):
     for group in chunks.values():
         # torch.cat allocates new storage even on CPU. Only a fully materialised
         # CPU copy (no shared CUDA allocation or pending DMA) leaves this function.
-        flat = torch.cat([v.detach().reshape(-1) for v in group]).cpu()
+        if lean and group[0].is_cuda:
+            # Over 290 MiB for S49 AdamW + EMA. Copy directly into pinned host
+            # storage instead of creating a second GPU-resident checkpoint.
+            flat = torch.empty(sum(v.numel() for v in group), dtype=group[0].dtype,
+                               device="cpu", pin_memory=True)
+            pos = 0
+            for v in group:
+                flat[pos : pos + v.numel()].view_as(v).copy_(v.detach(), non_blocking=True)
+                pos += v.numel()
+            torch.cuda.current_stream(group[0].device).synchronize()
+        else:
+            flat = torch.cat([v.detach().reshape(-1) for v in group]).cpu()
         i = 0
         for v in group:
             copies[id(v)] = flat[i : i + v.numel()].view_as(v)
@@ -41,8 +52,9 @@ def write(folder, name, frozen):
 
 
 class Writer:
-    def __init__(self, run):
+    def __init__(self, run, *, lean=False):
         self.run = run
+        self.lean = lean
         self.pool = ThreadPoolExecutor(1)
         self.pending = None
 
@@ -53,7 +65,7 @@ class Writer:
 
     def submit(self, name, obj):
         self.flush()
-        frozen = freeze(obj)
+        frozen = freeze(obj, lean=self.lean)
         self.pending = self.pool.submit(write, self.run, name, frozen)
 
     def close(self):
