@@ -285,7 +285,7 @@ def restore(path, device="cpu"):
     return net.to(device).eval(), ck
 
 
-def main(*, gate=None, amd_solo=False):
+def main(*, gate=None, amd_solo=False, curve_hook=None):
     p = argparse.ArgumentParser()
     p.add_argument("--run", required=True)
     p.add_argument("--size", default="4m", choices=SIZES)
@@ -387,6 +387,7 @@ def main(*, gate=None, amd_solo=False):
                    help="Start the next rollout after this many optimizer steps, at latest at iteration end")
     p.add_argument("--lag-stats", action="store_true")
     p.add_argument("--kl-feedback", action="store_true", help="Carry a bounded KL-based LR cap across iterations")
+    p.add_argument("--confidence-mode", choices=("fixed", "adaptive"))
     p.add_argument("--kick-pi", type=float, default=1.0)
     p.add_argument("--kick-v", type=float, default=0.5)
     p.add_argument("--lean-snapshot", action="store_true")
@@ -411,6 +412,10 @@ def main(*, gate=None, amd_solo=False):
     args = p.parse_args()
     fast_kick = args.s49_pair and args.async_pair
     solo_kick = args.s49_solo
+    if args.confidence_mode and not (amd_solo and fast_kick and solo_kick and args.phase == 1):
+        raise ValueError("Confidence weighting requires the AMD S49 A10 recipe")
+    if args.confidence_mode == "adaptive" and args.kick_pi != 1.5:
+        raise ValueError("Adaptive policy weights range from 0.75 to 1.5")
     if args.fine_buckets and (args.micro != 384 or (args.learner_mib or 0) < 8192):
         raise ValueError("Fine buckets require micro 384 and at least 8192 MiB")
     if not amd_solo and (args.a10_curve or args.fine_buckets or args.amd_attention or args.amd_fusion
@@ -1056,6 +1061,25 @@ def main(*, gate=None, amd_solo=False):
                     import shutil
                     shutil.copyfile(dest, extra.with_suffix(".part"))
                     extra.with_suffix(".part").replace(extra)
+                for path in destinations:
+                    if curve_hook is None or not path.name.startswith("curve-"):
+                        continue
+                    # Keep the pending rollout and restore random streams after evaluation.
+                    if future is not None:
+                        future.result()
+                    torch.cuda.synchronize()
+                    started_eval = time.monotonic()
+                    py_state, np_state = random.getstate(), np.random.get_state()
+                    try:
+                        with torch.random.fork_rng(devices=[0]), torch.inference_mode():
+                            curve_hook(path, total)
+                            torch.cuda.synchronize()
+                    finally:
+                        random.setstate(py_state)
+                        np.random.set_state(np_state)
+                    elapsed_eval = time.monotonic() - started_eval
+                    clock_start += elapsed_eval
+                    t += elapsed_eval
             if stopping:
                 stop = step
                 break

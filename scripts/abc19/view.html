@@ -1,0 +1,97 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpireNet · 1B 教师策略蒸馏对照</title>
+<style>
+:root{--ink:#183741;--muted:#536c73;--line:#dce6e8;--a:#4468b0;--b:#017a62;--c:#b15d25}
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:auto;padding:25px 22px 44px}header,section,article{background:white;border:1px solid var(--line);padding:21px 25px;margin-bottom:15px;border-radius:16px}
+header{background:#123943;color:#fff}header small{letter-spacing:.13em;font-weight:620;color:#91e2ca}h1,h2,p{margin:0}h1{font-size:clamp(24px,3.4vw,36px);margin:6px 0}h2{font-size:19px}header p{color:#d3e6eb}
+small,.note,.links,footer{font-size:13px;color:var(--muted)}.note{margin-top:8px}
+.flex,.legend,.links{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 16px}
+.legend,.links{justify-content:flex-start;margin-top:12px}.legend{font-size:14px;font-weight:600}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+article{padding:15px 18px;border-top:3px solid var(--co)}article strong{color:var(--co)}.big{font-size:28px;font-weight:680;line-height:1.45}.track{height:6px;background:#e7eeef;border-radius:8px;overflow:hidden;margin:10px 0}.track i{display:block;background:var(--co);height:100%}
+select{padding:6px 10px;font:inherit;color:var(--ink);border:1px solid #c9dade;border-radius:8px;background:white;max-width:100%}
+.tbl{overflow:auto}table{border-collapse:collapse;width:100%;text-align:right;font-size:14px;white-space:nowrap}th{font-weight:500;font-size:13px;color:var(--muted)}td,th{padding:10px 11px;border-bottom:1px solid #e4ecef}td:first-child,th:first-child{padding-left:0;text-align:left}tr:hover{background:#f4f9fa}
+.chart{min-height:218px;position:relative}svg{display:block;width:100%}svg text{font:12px system-ui;fill:#526a75}svg .hit{cursor:pointer}.info{border-radius:9px;padding:10px 14px;background:#f0f6f6;font-size:14px}
+.pill{font-size:13px;background:#25565f;color:#b5f4da;padding:4px 10px;border-radius:30px}
+a{color:#006e60;text-underline-offset:3px}.stack{display:flex;overflow:hidden;border-radius:6px;height:17px}.stack i{min-width:0}.strip{display:grid;grid-template-columns:50px 1fr 85px;gap:10px;align-items:center;margin:14px 0}.strip b:last-child{text-align:right}
+@media(max-width:750px){main{padding:12px 9px}.grid{grid-template-columns:1fr;gap:0}section,header,article{padding:15px}article .big{font-size:22px}article{margin-bottom:10px}.legend{font-size:13px}.chart{min-height:175px}.info{font-size:13px}}
+@media print{section,header,.grid{break-inside:avoid}*{print-color-adjust:exact}.links{display:none}}
+</style></head><body><main>
+<header><div class="flex"><small>SPIRENET　 /　A10 · IRONCLAD　 /　19M</small><span class="pill" id="status"></span></div>
+<h1>固定权重与自适应蒸馏对照</h1><p id="caption"></p></header>
+<div id="cards" class="grid"></div>
+<section><div class="flex"><h2>通关与分幕表现</h2><select id="quality" aria-label="通关指标"></select></div><div class="legend"></div><div id="q" class="chart"></div><div id="qinfo" class="info"></div>
+<p class="note" id="ref"></p><div class="tbl" id="scores"></div></section>
+<section><div class="flex"><h2>同种子胜负差</h2><select id="panel" aria-label="配对节点"></select></div><div id="paired" class="tbl"></div>
+<p class="note">主要比较为 1.05B 时的 B 减 A。其他对照与中间节点用于探索。按 512 局配对重采样 10,000 次得到差值区间，p 值采用双侧精确 McNemar 检验。各节点复用相同种子，每组仅一条训练轨迹。</p></section>
+<section><div class="flex"><h2>固定局面诊断</h2><select id="diag" aria-label="诊断指标"></select></div><div class="legend"></div><div class="chart" id="d"></div><div id="dinfo" class="info"></div>
+<p class="note">同一批 12,288 个局面。首选动作、熵和策略 KL 统计 11,934 个多选局面，价值 MSE 使用全部局面。教师首选与次选概率差大于 0.20 记为偏好明确。每 20M 诊断，并补充 1.05B 终点。</p>
+<div id="fixed" class="tbl"></div></section>
+<section><div class="flex"><h2>在线采样与学习</h2><select id="metric" aria-label="学习指标"></select></div><div class="legend"></div><div class="chart" id="m"></div><div id="minfo" class="info"></div>
+<p class="note">每 5 轮取样，展示最近 20 轮均值。各组独立采样。学习速度按训练轮次计时，扣除评测和固定诊断。</p><div id="perf" class="tbl"></div></section>
+<section><div class="flex"><h2>教师置信度与实际指导权重</h2><select id="hist" aria-label="分布"><option value="gap">教师概率差分布</option><option value="weight">策略权重分布</option></select></div>
+<div id="bins" class="legend"></div><div id="dist"></div><div id="counts" class="tbl"></div>
+<p class="note" id="formula"></p></section>
+<section><h2>复核与数据</h2><p class="note">1,000,038,400 步的同一模型、EMA、优化器与随机数状态。每组 642 轮，1,050,001,408 步自动暂停。每 10M 用 GPU 以 FP32 运行相同的 512 个种子（62,000,000 至 62,000,511），A10 铁甲战士三幕、EMA 贪心、每局 4,096 步。截断计未通关。该面板用于开发期比较，无法代替独立泛化测试。</p><div id="links" class="links"></div></section>
+<footer id="stamp"></footer>
+</main><script>
+const D=/*__ABC__*/;
+const $=id=>document.getElementById(id),G=['A','B','C'],V=Object.values(D.info),c={A:'#4468b0',B:'#017a62',C:'#b15d25'},f=(v,n=2)=>v==null?'—':v.toFixed(n),sg=(v,n=2)=>(v>0?'+':'')+f(v,n),pct=v=>f(v)+'%',ct=v=>v.toLocaleString('en-US'),nm={A:'A · 固定 1.5',B:'B · 自适应',C:'C · 固定 '+f(D.calibration.kick_c,4)};
+const table=(h,r)=>'<table><thead><tr>'+h.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+r.map(a=>'<tr>'+a.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const quality={win_pct:'通关率 (%)',avg_floor:'平均楼层',act2_pct:'第二幕到达率 (%)',act3_pct:'第三幕到达率 (%)',win_given_act3_pct:'进入第三幕后通关率 (%)',miss_win_pct:'教师未通关种子上的胜率 (%)',cuts:'截断局数'};
+const fixed={all_kl:'师生策略 KL',all_agreement:'首选动作一致率 (%)',value_mse:'价值 MSE',clear_agreement:'教师偏好明确时一致率 (%)',close_agreement:'教师偏好接近时一致率 (%)',battle_agreement:'战斗一致率 (%)',other_agreement:'非战斗一致率 (%)',entropy:'策略熵',clear_kl:'偏好明确时 KL',close_kl:'偏好接近时 KL'};
+const metric={mean_kick_pi:'平均指导权重',mean_teacher_gap:'平均教师概率差',weight_sd:'权重标准差',low_pct:'教师概率差低于 0.2 (%)',kick_kl:'师生策略 KL',weighted_policy_kl:'加权策略 KL',kick_v_mse:'师生价值 MSE',approx_kl:'PPO KL',kl_stop:'KL 早停比例',entropy:'策略熵',grad_norm:'梯度范数',lr_scale:'学习率系数',learn_s:'学习秒数'};
+const marks=[1010,1020,1030,1040,1050],task=D.task,cur=V.find(v=>v.running);
+$('status').textContent=D.done?'全部完成 · 已暂停':task.stage!=='done'?task.key+'　'+(task.stage==='eval'?'评测 '+task.completed+'/512':'固定诊断'):cur?cur.group+' 组训练中':'等待下一组';
+$('caption').textContent='1B → 1.05B　 ·　已训练 '+ct(D.training)+' / 1,926 轮　 ·　GPU 评测 '+D.evaluations+' / 15　 ·　固定诊断 '+D.diagnostics+' / 9';
+$('cards').innerHTML=V.map(r=>{const g=r.group,z=D.points[g].at(-1);return '<article style="--co:'+c[g]+'"><div class="flex"><strong>'+nm[g]+'</strong><small>'+(r.done?'已自动暂停':r.running?'运行中':r.updates?'暂停':'尚未启动')+'</small></div><div class="big">'+pct(z.win_pct)+' <small>'+z.wins+' / 512 · '+z.mark+'M</small></div><div class="track"><i style="width:'+r.updates/642*100+'%"></i></div><small>'+ct(r.steps)+' 步 · '+r.updates+' / 642 轮</small></article>'}).join('');
+for(const el of document.querySelectorAll('.legend:not(#bins)'))el.innerHTML=G.map((g,i)=>'<span style="color:'+c[g]+'">'+['●','◆','▲'][i]+' '+nm[g]+'</span>').join('');
+$('ref').textContent='同卡复测，1B 起点 '+D.start.wins+'/512，教师 '+D.teacher.wins+'/512。点击图中的节点可查看对应数值。';
+$('scores').innerHTML=table(['目标','实际步数','A 组','B 组','C 组','B − A（百分点）'],marks.map(m=>{let a=G.map(g=>D.points[g].find(r=>r.mark===m));return [m+'M',ct(Math.ceil(m*1e6/77824)*77824),...a.map(z=>z?z.wins+' · '+pct(z.win_pct):'—'),a[0]&&a[1]?sg(a[1].win_pct-a[0].win_pct):'—']}));
+$('fixed').innerHTML=table(['节点','首选一致率','明确时一致率','接近时一致率','策略 KL','价值 MSE','熵'],[D.start,...G.flatMap(g=>D.points[g].slice(1).filter(r=>r.all_n))].map(z=>[z.key==='start'?'1B 起点':z.key+'M',pct(z.all_agreement),pct(z.clear_agreement),pct(z.close_agreement),f(z.all_kl,5),f(z.value_mse,5),f(z.entropy,5)]));
+$('perf').innerHTML=table(['组别','平均策略权重','平均概率差','PPO KL','早停轮次','环境步/秒','有效行/秒','显存重试'],V.map(r=>[r.group,f(r.mean_weight,5),f(r.mean_gap,4),f(r.ppo_kl,5),r.kl_stops+'/'+r.updates,f(r.net_sps,1),f(r.effective_sps,1),r.retries]));
+function pair(){const p=D.pairs.filter(r=>r.mark===+$('panel').value);$('paired').innerHTML=p.length?table(['比较','新增胜局','失去胜局','差值（百分点）','配对 95% 区间','p 值'],p.map(r=>[r.comparison,r.new_wins,r.lost_wins,sg(r.change_pp),'['+sg(r.low)+', '+sg(r.high)+']',f(r.mcnemar_p,4)])):'两组在同一节点评完后显示配对结果。'}
+for(const m of [...new Set(D.pairs.map(r=>r.mark))].reverse())$('panel').add(new Option(m+'M',m));
+$('panel').hidden=!D.pairs.length;$('panel').onchange=pair;pair();
+function dist(){
+ const weight=$('hist').value==='weight',labels=weight?['0.75–0.9375','0.9375–1.125','1.125–1.3125','1.3125–1.5','1.5']:['0–0.05','0.05–0.10','0.10–0.15','0.15–0.20','≥ 0.20'],colors=['#d7a744','#c36a47','#9c72c6','#467bbf','#087966'];
+ $('bins').innerHTML=labels.map((l,i)=>'<span><b style="color:'+colors[i]+'">■</b> '+l+'</span>').join('');
+ const rows=V.map(r=>[r.group,...labels.map((l,i)=>weight&&r.group!=='B'?(i===(r.group==='A'?4:3)?r.choices:0):r['bin'+i])]);
+ $('dist').innerHTML=rows.map(([g,...x])=>'<div class="strip"><b>'+g+' 组</b><div class="stack">'+x.map((v,i)=>'<i style="background:'+colors[i]+';width:'+100*v/Math.max(1,D.info[g].choices)+'%"></i>').join('')+'</div><b>'+f(weight?D.info[g].mean_weight:D.info[g].mean_gap,4)+'</b></div>').join('');
+ $('counts').innerHTML=table(['组别',...labels],rows.map(([g,...x])=>[g,...x.map(v=>D.info[g].choices?pct(100*v/D.info[g].choices):'—')]));
+}
+$('hist').onchange=dist;dist();
+$('formula').textContent='右侧为均值。分箱左闭右开，末箱含上限，只统计实际参与学习的多选样本。B 组用教师未平滑概率差 Δ 计算 0.75 + 0.75 × min(Δ / 0.20, 1)。C 组提前用 '+ct(D.calibration.choices)+' 个独立多选局面校准，固定为 '+f(D.calibration.kick_c,6)+'。价值指导均为 0.5。';
+function draw(id,key,defs,online){
+ const box=$(id),w=Math.max(300,box.clientWidth),h=w<560?205:240,l=w<560?59:72,r=w-30,bot=h-30;
+ const sets=G.map(g=>(online?D.series[g]:D.points[g]).filter(v=>Number.isFinite(v[key])));
+ const all=sets.flat().map(v=>v[key]);if(!all.length){box.textContent='等待首批训练记录';return}
+ let a=Math.min(...all),b=Math.max(...all),pad=Math.max((b-a)*.15,Math.abs(b)*.001,.0001);a-=pad;b+=pad;
+ const x=t=>l+(t-1000)/50*(r-l),y=v=>bot-(v-a)/(b-a)*(bot-15),n=b-a<.01?5:b-a<1?4:2;
+ let svg='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+defs[key]+'">';
+ for(let i=0;i<5;i++){let v=a+i*(b-a)/4;svg+='<path d="M'+l+' '+y(v)+'H'+r+'" stroke="#dbe7e9"/><text x="'+(l-7)+'" y="'+(y(v)+4)+'" text-anchor="end">'+f(v,n)+'</text>'}
+ for(let m=1000;m<=1050;m+=10)svg+='<text x="'+x(m)+'" y="'+(h-6)+'" text-anchor="middle">'+m+'</text>';
+ let tips=[],dots='',last=[];
+ for(let i=0;i<3;i++){
+  let g=G[i],s=sets[i];if(!s.length)continue;
+  const pt=z=>x(online?z.steps/1e6:z.mark)+','+y(z[key]);
+  svg+='<polyline points="'+s.map(pt).join(' ')+'" stroke="'+c[g]+'" stroke-width="2.3" fill="none"/>';
+  let z=s.at(-1);last.push(g+' '+(online?f(z.steps/1e6,2):z.mark)+'M　'+f(z[key],n));
+  for(const z of online?s.slice(-1):s){
+   const tip=g+'　'+ct(z.steps)+' 步　'+defs[key]+'　'+f(z[key],n);
+   dots+='<g class="hit" data-n="'+(tips.push(tip)-1)+'" transform="translate('+pt(z)+')" stroke="white" fill="'+c[g]+'"><title>'+tip+'</title>'+['<circle r="5"/>','<path d="M0,-6L6,0 0,6 -6,0Z"/>','<path d="M0,-6L6,5 -6,5Z"/>'][i]+'</g>';
+  }
+ }
+ box.innerHTML=svg+dots+'</svg>';$(id+'info').textContent=last.join('　 ·　');
+ for(const e of box.querySelectorAll('.hit'))e.onclick=()=>$(id+'info').textContent=tips[+e.dataset.n];
+}
+function redraw(){draw('q',$('quality').value,quality,false);draw('d',$('diag').value,fixed,false);draw('m',$('metric').value,metric,true)}
+for(const [id,opts] of Object.entries({quality,diag:fixed,metric})){for(const [k,v] of Object.entries(opts))$(id).add(new Option(v,k));$(id).onchange=redraw}
+const picks=['quality','diag','metric','hist'];for(const id of picks){const x=new URLSearchParams(location.hash.slice(1)).get(id);if(x&&Array.from($(id).options).some(o=>o.value===x))$(id).value=x}
+dist();redraw();window.addEventListener('resize',redraw);
+let links=[['plan.json','实验配置'],['calibration.json','C 组校准'],['arms.csv','训练汇总']];
+if(D.training)links.push(['training.csv','逐轮指标']);if(D.evaluations)links.push(['eval.csv','通关明细'],['episodes.csv','逐种子胜负']);if(D.diagnostics)links.push(['fixed.csv','固定诊断']);if(D.pairs.length)links.push(['paired.csv','配对统计']);
+$('links').innerHTML=links.map(([k,v])=>'<a href="'+k+'">'+v+'</a>').join('');
+$('stamp').textContent='更新于 '+D.when.replace('T',' ')+(D.done?'':'　·　页面每分钟刷新');
+if(!D.done)setTimeout(()=>{location.hash=new URLSearchParams(picks.map(k=>[k,$(k).value])).toString();location.reload()},60000);
+</script></body></html>

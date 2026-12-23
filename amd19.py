@@ -120,6 +120,8 @@ def amd_recipe(a, resume):
     args[args.index("--publish-after") + 1] = str(a.publish_after)
     if getattr(a, "kick_pi", None) is not None:
         args[args.index("--kick-pi") + 1] = str(a.kick_pi)
+    if getattr(a, "confidence_mode", None):
+        args.extend(["--confidence-mode", a.confidence_mode])
     args.extend("--" + k.replace("_", "-") for k in TRIALS if getattr(a, k))
     # Both caps refer to the same device in the local single-GPU recipe.
     for option in ("--gpu-mib", "--learner-mib"):
@@ -195,7 +197,7 @@ def monitor(run, gpu, done, start, timeout, seconds=None):
         os._exit(75)
 
 
-def train(a, run):
+def train(a, run, curve_hook=None):
     import torch
 
     from spire1 import train as engine
@@ -250,7 +252,7 @@ def train(a, run):
         worker.start()
         try:
             sys.argv = ["spire1.train", *args]
-            engine.main(amd_solo=True)
+            engine.main(amd_solo=True, curve_hook=curve_hook)
             torch.cuda.synchronize()
         finally:
             done.set()
@@ -303,7 +305,7 @@ def train(a, run):
     print("Saved", latest, summary)
 
 
-def main():
+def main(*, curve_hook=None):
     os.chdir(base.ROOT)
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="action", required=True)
@@ -314,6 +316,7 @@ def main():
     duration.add_argument("--updates", type=int)
     duration.add_argument("--target-steps", type=int, help="Absolute environment steps, rounded up to a full rollout")
     cmd.add_argument("--pause-at-target", action="store_true", help="Keep DRAIN after saving a verified target checkpoint")
+    cmd.add_argument("--confidence-mode", choices=("fixed", "adaptive"))
     cmd.add_argument("--kick-pi", type=float, help="Override the policy distillation coefficient for this invocation")
     cmd.add_argument("--a10-curve", action="store_true", help="Save an EMA at every 10M environment steps")
     duration.add_argument("--continuous", action="store_true")
@@ -373,7 +376,7 @@ def main():
         base.locked(run / "training.lock"),
     ):
         base.assets()
-        train(a, run)
+        train(a, run, curve_hook=curve_hook)
 
 
 if __name__ == "__main__":

@@ -52,7 +52,8 @@ class Worker:
             self.data["action"] = torch.full((n,), action, device=self.device, dtype=torch.long)
             self.ids = torch.arange(args.micro, device=self.device)
             self.counts = torch.full((4,), float(args.batch), device=self.device)
-            self.stats = torch.zeros(8, device=self.device)
+            extra = len(s36.CONFIDENCE_FIELDS) if getattr(args, "confidence_mode", None) else 0
+            self.stats = torch.zeros(8 + extra, device=self.device)
             # All activations die before the next backward replay. Persistent
             # gradients and scores are external to the per-worker scratch pool.
             self.scratch = torch.cuda.graph_pool_handle() if getattr(args, "bucket_step", False) else None

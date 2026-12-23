@@ -40,10 +40,38 @@ def kick_weight(step, release, fade):
     return 1.0 if release is None else max(0.0, 1.0 - (step - release + 1) / fade)
 
 
-def kick_terms(z, t, x, legal, w, count, *, a10_only=False):
+# Optional statistics are additive across graph microbatches, even for the final short minibatch.
+CONFIDENCE_FIELDS = (
+    "choice_count", "teacher_gap_sum", "weight_sum", "weight_sq_sum",
+    "gap_lt05", "gap_lt10", "gap_lt15", "gap_lt20", "weighted_policy_kl",
+)
+
+
+def confidence_stats(q, valid, mode, coefficient):
+    # Unsmoothed teacher preferences. Single legal moves contribute no policy gradient.
+    first, second = q.topk(2, dim=1).values.unbind(1)
+    gap = (first - second).detach()
+    if mode == "adaptive":
+        weight = 0.75 + 0.75 * (gap / 0.2).clamp(max=1.0)
+    elif mode == "fixed":
+        weight = torch.full_like(gap, coefficient)
+    else:
+        raise ValueError("Invalid confidence mode")
+    mask = valid.float()
+    stats = [
+        mask.sum(), (gap * mask).sum(), (weight * mask).sum(),
+        (weight.square() * mask).sum(),
+        *((mask * (gap < upper)).sum() for upper in (0.05, 0.10, 0.15, 0.20)),
+    ]
+    return weight, stats
+
+
+def kick_terms(z, t, x, legal, w, count, *, a10_only=False, mode=None, coefficient=1.5):
     # Both base policies use the same committed slots, before exploration or temperature.
     smooth = (x[:, 6:7] == 1).float() * 0.05
     q = t["logits"].masked_fill(~legal, -torch.inf).float().softmax(1)
+    if mode:
+        factors, stats = confidence_stats(q, w > 0, mode, coefficient)
     q = q * (1.0 - smooth) + smooth * legal.float() / legal.sum(1, keepdim=True)
     lp = z["logits"].float().log_softmax(1).masked_fill(~legal, 0)
     value_error = (t["value"] - z["value"]).square()
@@ -52,8 +80,12 @@ def kick_terms(z, t, x, legal, w, count, *, a10_only=False):
         guided = x[:,5]==10
         w = w*guided
         value_error = value_error*guided
-    pi = ((q * (q.clamp_min(1e-30).log() - lp)).sum(1) * w).sum()
+    contribution = (q * (q.clamp_min(1e-30).log() - lp)).sum(1) * w
+    pi = contribution.sum()
     value = value_error.sum() / count
+    if mode:
+        weighted = (contribution * factors).sum() if mode == "adaptive" else coefficient * pi
+        return pi, value, weighted, [*stats, weighted.detach()]
     return pi, value
 
 
@@ -101,6 +133,8 @@ def backward(net, z, d, w, tot_known, tot_hp, batch_size, args, distil, kick, te
     if not distil:
         loss = loss - gain - ent_bonus + regularizer
     kpi = kv = vf.new_zeros(())
+    mode = getattr(args, "confidence_mode", None)
+    extra = [kpi] * len(CONFIDENCE_FIELDS) if mode else []
     # Captured S49 graphs read a scalar buffer. A distinct PPO graph avoids
     # executing the teacher at all when the fade reaches zero.
     if torch.is_tensor(kick) or kick > 0:
@@ -110,11 +144,16 @@ def backward(net, z, d, w, tot_known, tot_hp, batch_size, args, distil, kick, te
                 t = teacher_outputs(teacher, x, legal, teacher_layout)
             else:
                 t = teacher(x, legal, teacher_layout) if teacher_layout is not None else teacher(x, legal)
-        kpi, kv = kick_terms(z, t, x, legal, w, batch_size, a10_only=getattr(args,"a20_mix",False))
-        # S49's value coefficient multiplies half the squared value error.
-        loss = loss + kick * (
-            getattr(args, "kick_pi", 1.0) * kpi + (0.5 * getattr(args, "kick_v", 0.5)) * kv
-        )
+        coefficient = getattr(args, "kick_pi", 1.0)
+        if mode:
+            kpi, kv, weighted, extra = kick_terms(
+                z, t, x, legal, w, batch_size, mode=mode, coefficient=coefficient
+            )
+        else:
+            kpi, kv = kick_terms(z, t, x, legal, w, batch_size, a10_only=getattr(args, "a20_mix", False))
+            weighted = coefficient * kpi
+        # Value guidance stays independent of the per-state policy weight.
+        loss = loss + kick * (weighted + (0.5 * getattr(args, "kick_v", 0.5)) * kv)
     loss.backward()
     return torch.stack(
         [
@@ -126,6 +165,7 @@ def backward(net, z, d, w, tot_known, tot_hp, batch_size, args, distil, kick, te
             kl,
             kpi.detach(),
             kv.detach(),
+            *extra,
         ]
     )
 
@@ -160,7 +200,18 @@ def summarize(metrics):
         "grad_norm",
         "lr_scale",
     ]
+    if len(metrics[0]) == len(keys) + len(CONFIDENCE_FIELDS):
+        keys[8:8] = CONFIDENCE_FIELDS
     result = {k: sum(vals) / len(metrics) for k, vals in zip(keys, zip(*metrics))}
+    if "choice_count" in result:
+        for k in CONFIDENCE_FIELDS[:-1]:
+            result[k] *= len(metrics)
+        n = max(1, result["choice_count"])
+        result["mean_teacher_gap"] = result["teacher_gap_sum"] / n
+        result["mean_kick_pi"] = result["weight_sum"] / n
+        result["weight_sd"] = max(0, result["weight_sq_sum"] / n - result["mean_kick_pi"] ** 2) ** 0.5
+        edges = [0] + [result[k] for k in CONFIDENCE_FIELDS[4:8]] + [result["choice_count"]]
+        result["gap_hist"] = [int(round(b - a)) for a, b in zip(edges, edges[1:])]
     return result
 
 
