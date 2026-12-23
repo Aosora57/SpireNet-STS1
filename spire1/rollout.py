@@ -14,7 +14,16 @@ from .fast import fits, lengths
 from .model import policy_mask
 
 COMMON = (72, 32)
+ACTOR_BUCKETS = ((48, 16), (64, 32), (80, 40), WIDE, LARGE)
 PACKED_LAYOUTS = ((*WIDE, 56), (*LARGE, 64), LARGE)
+
+
+def actor_order(counts, options):
+    """Stable permutation by smallest safe graph. Oversize rows sort last."""
+    ranks = np.zeros(len(counts), dtype=np.uint8)
+    for entities, actions in ACTOR_BUCKETS:
+        ranks += (counts > entities) | (options > actions)
+    return np.argsort(ranks, kind="stable")
 
 
 def layout_fits(layout, entities, actions, tokens, batch):
@@ -57,8 +66,10 @@ class RolloutGraphs:
     """Pre-allocated input/output. Replayed only when every state fits."""
 
     @torch.no_grad()
-    def __init__(self, model, n, sample, extended=False, packed=False, *, pace=None, s49=False, compact=False):
+    def __init__(self, model, n, sample, extended=False, packed=False, *, pace=None, s49=False, compact=False,
+                 bucket_actor=False):
         self.s49 = s49
+        self.bucket_actor = bucket_actor
         self.compact = compact
         if compact and (not s49 or packed or not extended):
             raise ValueError("Compact inference requires the S49 rollout layouts")
@@ -70,6 +81,19 @@ class RolloutGraphs:
         self.layouts = PACKED_LAYOUTS if packed else (COMMON, WIDE, LARGE) if extended else (COMMON, WIDE)
         if s49:
             self.layouts = ((48, 16), (64, 32), WIDE) if compact else ((48, 16), (64, 32), WIDE, LARGE)
+        batch = n
+        if bucket_actor:
+            if not compact or n != 304:
+                raise ValueError("Expected compact single-device A10 actor")
+            self.layouts = ACTOR_BUCKETS
+            self.ordered = torch.empty((n, 3), device=self.device)
+            self.restored = torch.empty((n, 3))
+            self.order_host = torch.empty(n, dtype=torch.long, pin_memory=True)
+            self.order_gpu = torch.empty_like(self.order_host, device=self.device)
+            self.inputs = [
+                torch.empty((n, *v.shape[1:]), dtype=v.dtype, device=self.device) for v in sample
+            ] + [torch.empty(n, device=self.device)]
+            n //= 2
         self.packed_draws = 0
         x, m = sample
         if not fits(x[:1], m[:1], (56, 32) if packed else COMMON).all():
@@ -78,7 +102,7 @@ class RolloutGraphs:
             self.x = x[:1].to(self.device).repeat(n, 1)
             self.m = m[:1].to(self.device).repeat(n, 1)
             self.u = torch.zeros(n, device=self.device)
-            self.host = torch.empty((n, 3), dtype=torch.float32, pin_memory=True)
+            self.host = torch.empty((batch, 3), dtype=torch.float32, pin_memory=True)
             stream = torch.cuda.Stream(device=self.device)
             stream.wait_stream(torch.cuda.current_stream())
             with torch.cuda.stream(stream):
@@ -98,12 +122,33 @@ class RolloutGraphs:
                     self.graphs[layout] = (g, result)
             torch.cuda.current_stream().wait_stream(stream)
 
-    def draw(self, x, m, u, entities, actions, tokens=None):
+    def draw(self, x, m, u, counts, options, tokens=None):
+        if self.bucket_actor:
+            order = actor_order(counts, options)
+            self.order_host.numpy()[:] = order
+            self.order_gpu.copy_(self.order_host, non_blocking=True)
+            for buf, src in zip(self.inputs, (x, m, u), strict=True):
+                buf.copy_(src, non_blocking=True)
+            # Reuse one graph bank. Each half is consumed on the actor stream
+            # before replay can overwrite the graph's private outputs.
+            for start in (0, len(self.x)):
+                sl = slice(start, start + len(self.x))
+                for src, dst in zip(self.inputs, (self.x, self.m, self.u), strict=True):
+                    torch.index_select(src, 0, self.order_gpu[sl], out=dst)
+                ids = order[sl]
+                self.ordered[sl].copy_(self._replay(counts[ids].max(), options[ids].max(), None))
+            self.host.copy_(self.ordered)
+            self.restored.numpy()[order] = self.host.numpy()
+            return self.restored
         self.x.copy_(x, non_blocking=True)
         self.m.copy_(m, non_blocking=True)
         self.u.copy_(u, non_blocking=True)
+        self.host.copy_(self._replay(np.max(counts), np.max(options), tokens))
+        return self.host
+
+    def _replay(self, entities, actions, tokens):
         for layout in self.layouts:
-            if layout_fits(layout, entities, actions, tokens, len(x)):
+            if layout_fits(layout, entities, actions, tokens, len(self.x)):
                 self.fast += 1
                 self.wide += int(layout[:2] == WIDE)
                 self.long_draws += int(layout[:2] == LARGE)
@@ -115,10 +160,14 @@ class RolloutGraphs:
             self.slow += 1
             # A rare long state uses the full eager policy, with no truncation.
             result = grouped_decision(
-                self.model, self.x, self.m, self.u, None, self.s49, 38 if self.compact else len(x)
+                self.model, self.x, self.m, self.u, None, self.s49, 38 if self.compact else len(self.x)
             )
-        self.host.copy_(result)
-        return self.host
+        return result
+
+
+def bootstrap_value(model, x):
+    tokens, _, _ = model.encode(x)
+    return model.value_head(tokens[:, 0]).float().softmax(-1) @ model.centers
 
 
 @torch.no_grad()
@@ -139,7 +188,8 @@ def collect(actor, model, version, *, gate=None):
         groups.append((sl, e, e.obs, e.mask, e.terminated, e.truncated, e.won, e.final_obs))
         pos += count
     assert pos == n
-    obs = torch.empty((h, n, 1761), pin_memory=cuda, dtype=torch.float32)
+    shared = hasattr(actor, "acquire_obs")
+    obs = actor.acquire_obs() if shared else torch.empty((h, n, 1761), pin_memory=cuda, dtype=torch.float32)
     legal = torch.empty((h, n, 146), pin_memory=cuda, dtype=torch.bool)
     uniforms = torch.empty((h, n), pin_memory=cuda).uniform_(generator=actor.rng)
     x, masks = obs.numpy(), legal.numpy()
@@ -147,6 +197,10 @@ def collect(actor, model, version, *, gate=None):
     next_info = np.empty((h, n, 9), dtype=np.float32)
     term, cut, won = np.empty((3, h, n), dtype=np.bool_)
     tiers = np.empty((h, n), dtype=np.uint8)
+    length_hist = np.zeros(241, dtype=np.int64) if shared else None
+    fine = getattr(args, "fine_buckets", False)
+    if fine:
+        from .s49_async import fine_tags
     short = TIGHT if getattr(args, "tight_step", False) else SHORT
     episodes = []
     token_counts = np.empty((h, n), dtype=np.int16) if getattr(args, "solo_overlap", False) else None
@@ -169,20 +223,23 @@ def collect(actor, model, version, *, gate=None):
             counts, options = lengths(obs[i], legal[i])
         if token_counts is not None:
             token_counts[i] = counts
+        if length_hist is not None:
+            length_hist += np.bincount(counts, minlength=len(length_hist))
         # Legal counts here are upper bounds, before committing multi-select picks.
-        tiers[i] = (
-            bucket_tags(counts, options)
-            if getattr(args, "bucket_step", False)
-            else from_counts(counts, options, short)
-        )
-        if s49 and getattr(args, "bucket_step", False):
-            tiers[i] += (counts > 40) | (options > 16)
+        if fine:
+            tiers[i] = fine_tags(counts, options)
+        elif getattr(args, "bucket_step", False):
+            tiers[i] = bucket_tags(counts, options)
+            if s49:
+                tiers[i] += (counts > 40) | (options > 16)
+        else:
+            tiers[i] = from_counts(counts, options, short)
         t1 = now()
         if cuda:
             tokens = int(counts.sum()) if getattr(args, "packed_actor", False) else None
             if gate is not None:
                 gate("rollout")
-            out = actor.fast.draw(obs[i], legal[i], uniforms[i], counts.max(), options.max(), tokens)
+            out = actor.fast.draw(obs[i], legal[i], uniforms[i], counts, options, tokens)
             if gate is not None:
                 gate.finish()
         else:
@@ -209,19 +266,30 @@ def collect(actor, model, version, *, gate=None):
         timing["result_s"] += now() - t3
     if not np.isfinite(data).all():
         raise FloatingPointError("non-finite rollout decision")
-    # Bootstrap remains the full precision forward used in the previous collector.
     if gate is not None:
         gate("bootstrap")
-    boot_x = torch.tensor(env.obs, device=device)
-    boot_m = torch.tensor(env.mask, device=device)
-    if cuda and getattr(args, "lean_snapshot", False):
+    if shared and args.bf16_bootstrap:
+        # Reuse the frozen actor without advancing its RNG or stepping the env.
+        bx = torch.from_numpy(env.obs)
+        bm = torch.from_numpy(env.mask).bool()
+        lengths_x, counts_m = lengths(bx, bm)
+        boot = actor.fast.draw(bx, bm, uniforms[-1], lengths_x, counts_m)[:, 2].clone()
+        if not torch.isfinite(boot).all():
+            raise FloatingPointError("non-finite bootstrap value")
+    elif shared:
+        # Only V(s) is consumed here. Keep FP32 and dynamic compaction.
+        boot_x = torch.tensor(env.obs, device=device)
+        boot = torch.cat([bootstrap_value(model, xi) for xi in boot_x.split(76)]).cpu()
+    elif cuda and getattr(args, "lean_snapshot", False):
+        boot_x = torch.tensor(env.obs, device=device)
+        boot_m = torch.tensor(env.mask, device=device)
         # The full 304-row FP32 pass can exhaust the capped actor on long decks.
         # The model is per-environment; split only the bootstrap pass, never GAE.
         boot = torch.cat([
             model(xi, mi)["value"] for xi, mi in zip(boot_x.split(32), boot_m.split(32))
         ]).cpu()
     else:
-        boot = model(boot_x, boot_m)["value"].cpu()
+        boot = model(torch.tensor(env.obs, device=device), torch.tensor(env.mask, device=device))["value"].cpu()
     if gate is not None:
         gate.finish()
     valid = policy_mask(obs.flatten(0, 1), legal.flatten(0, 1)).view_as(legal)
@@ -260,4 +328,6 @@ def collect(actor, model, version, *, gate=None):
         timing["tokens_mean"] = float(per_draw.mean())
         timing["tokens_max_mean"] = float(per_draw.max())
     sample["_timing"] = {k: round(v, 6) for k, v in timing.items()}
+    if length_hist is not None:
+        sample["_timing"]["entity_hist"] = length_hist.tolist()
     return sample, episodes, version

@@ -11,10 +11,27 @@ from .parallel import Worker
 from .s49_pair import part_loss
 
 LAYOUTS = ((40, 16), SMALL, SHORT, WIDE, LARGE)
+FINE_LAYOUTS = ((40, 16), SMALL, (56, 16), SHORT, (72, 32), (80, 40), WIDE, LARGE)
+FINE_WIDTHS = (384, 320, 256, 224, 192, 192, 160, 32)
 
 
-def sizes(micro, compact=False):
+def fine_tags(entities, actions):
+    """Smallest fitting learner layout, or len(FINE_LAYOUTS) for eager execution."""
+    if (actions <= 0).any():
+        raise ValueError("Empty action set")
+    tags = np.zeros(len(entities), dtype=np.uint8)
+    for n, a in FINE_LAYOUTS:
+        tags += (entities > n) | (actions > a)
+    return tags
+
+
+def sizes(micro, compact=False, *, amd_large=False):
     # Roughly bound tokens per replay. The last tier handles the upward carry.
+    if amd_large and compact and micro in (384, 768):
+        # 15,360 or 30,720 tokens per common layout. Every width is a
+        # multiple of the final tier, avoiding needless dynamic remainders.
+        scale = micro // 384
+        return tuple(n * scale for n in (384, 320, 224, 160, 32))
     if compact and micro > 192:
         # Spend the extra rows only on the dominant 40-token shape.
         return (micro, 192, 128, 80, 32)
@@ -46,8 +63,15 @@ class BucketWorker(Worker):
         self.teacher = teacher.requires_grad_(False).eval()
         self.factor = torch.ones((), device=next(net.parameters()).device)
         self.guided = True
-        self.widths = sizes(args.micro, getattr(args, "lean_snapshot", False))
-        shapes = list(zip(self.widths, LAYOUTS, strict=True))
+        self.widths = sizes(
+            args.micro, getattr(args, "lean_snapshot", False),
+            amd_large=getattr(args, "amd_solo", False) and (args.learner_mib or 0) >= 6144,
+        )
+        self.layouts = LAYOUTS
+        if getattr(args, "fine_buckets", False):
+            self.layouts = FINE_LAYOUTS
+            self.widths = FINE_WIDTHS
+        shapes = list(zip(self.widths, self.layouts, strict=True))
         # Shared graph scratch is safe: each replay completes its backward pass before reuse.
         super().__init__(net, args, sample, LAYOUTS[0], prewarm=shapes[1:])
         with torch.cuda.device(self.device):
@@ -63,7 +87,7 @@ class BucketWorker(Worker):
             self.prewarmed.add((len(self.ids), self.layout))
             self.independent = [
                 (ids, self.capture(ids, layout))
-                for (ids, _), layout in zip(self.bank, LAYOUTS, strict=True)
+                for (ids, _), layout in zip(self.bank, self.layouts, strict=True)
             ]
             self.guided = True
         self.check_storage()
@@ -132,6 +156,14 @@ class AsyncKick(AsyncPair):
         self.upload.wait_stream(torch.cuda.current_stream(w.device))
         self.helper_copy = self.current = self.pending = None
 
+    def acquire_obs(self):
+        # accept() queues an upload-stream fence after the previous H2D copy.
+        # From then on the learner only reads its private device copy.
+        if self.helper is not None or self.pending is not None or self.next is not self.host:
+            raise RuntimeError("Expected a consumed single-GPU fragment")
+        self.upload.synchronize()
+        return self.host["obs"].view(self.args.horizon, self.args.envs, -1)
+
     def stage(self, sample):
         if "_tiers" not in sample:
             raise ValueError("Missing S49 rollout tiers")
@@ -159,10 +191,14 @@ class AsyncKick(AsyncPair):
         self.assisted += peer_rows
         self.fast += sum(len(g) for g in left + right)
         self.slow += (tail.size + 15) // 16
-        n = sum(g.size for g in left[:3] + right[:3])
+        n = sum(a.size + b.size for a, b, (length, _) in zip(left, right, w.layouts, strict=True)
+                if length <= SHORT[0])
+        self.graph_tokens += sum((a.size + b.size) * length
+                                 for a, b, (length, _) in zip(left, right, w.layouts, strict=True))
         return w.stats.tolist(), n, len(order) - tail.size - n, tail.size
 
     def learn(self, ema, opt, sample, kick):
+        self.graph_tokens = 0
         self.worker.set_factor(kick)
         # Neither the actor nor the learner writes to the other model's buffers.
         # Fence the helper before reading the new scalar or switching graphs.
@@ -173,4 +209,5 @@ class AsyncKick(AsyncPair):
                 self.helper_stream.wait_stream(torch.cuda.current_stream())
         metrics = super().learn(ema, opt, sample)
         total = sum(metrics[k] for k in ("short_rows", "wide_rows", "dynamic_rows"))
-        return dict(metrics, phase=1, kick_factor=kick, s49_pair=True, trained_rows=total)
+        return dict(metrics, phase=1, kick_factor=kick, s49_pair=True, trained_rows=total,
+                    learner_graph_tokens=self.graph_tokens)

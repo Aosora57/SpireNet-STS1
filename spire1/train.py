@@ -23,6 +23,19 @@ from .course import Course, MixedEnv
 GAMMA = 0.9998
 
 
+def snapshot_paths(run, panel, total, rows, *, milestone, curve):
+    """One EMA may be due in more than one independent evaluation queue."""
+    paths = []
+    if panel is not None:
+        paths.append(run / f"panel-{panel:06d}.pt")
+    if milestone and total // 100_000_000 > (total - rows) // 100_000_000:
+        paths.append(run / f"milestone-{total // 100_000_000:06d}.pt")
+    if curve and total // 10_000_000 > (total - rows) // 10_000_000:
+        boundary = total // 10_000_000 * 10_000_000
+        paths.append(run / f"curve-{boundary:010d}.pt")
+    return paths
+
+
 class Curriculum:
     """Increase ascension using only completed training fragments, never the test panel."""
 
@@ -272,7 +285,7 @@ def restore(path, device="cpu"):
     return net.to(device).eval(), ck
 
 
-def main(*, gate=None):
+def main(*, gate=None, amd_solo=False):
     p = argparse.ArgumentParser()
     p.add_argument("--run", required=True)
     p.add_argument("--size", default="4m", choices=SIZES)
@@ -308,6 +321,13 @@ def main(*, gate=None):
     p.add_argument("--focus10", action="store_true")
     p.add_argument("--a20-mix",action="store_true",help="Fixed 60/20/20 A10/A15/A20; A10-only guidance")
     p.add_argument("--s49-solo", action="store_true", help="One UUID-pinned GPU for S49")
+    p.add_argument("--bf16-bootstrap", action="store_true")
+    p.add_argument("--bucket-actor", action="store_true")
+    p.add_argument("--fine-buckets", action="store_true")
+    p.add_argument("--amd-attention", action="store_true")
+    p.add_argument("--amd-fusion", action="store_true")
+    p.add_argument("--teacher-cache", action="store_true")
+    p.add_argument("--bf16-cache", action="store_true")
     p.add_argument("--phase", type=int, choices=(0, 1), default=1)
     p.add_argument("--micro", type=int, default=512)
     p.add_argument("--bf16", action="store_true")
@@ -352,6 +372,7 @@ def main(*, gate=None):
     )
     p.add_argument("--yield-ratio", type=float, default=0.0)
     p.add_argument("--milestone", type=int, default=0)
+    p.add_argument("--a10-curve", action="store_true")
     p.add_argument("--resume", type=Path)
     p.add_argument("--async", dest="pipeline", action="store_true")
     p.add_argument(
@@ -390,11 +411,25 @@ def main(*, gate=None):
     args = p.parse_args()
     fast_kick = args.s49_pair and args.async_pair
     solo_kick = args.s49_solo
+    if args.fine_buckets and (args.micro != 384 or (args.learner_mib or 0) < 8192):
+        raise ValueError("Fine buckets require micro 384 and at least 8192 MiB")
+    if not amd_solo and (args.a10_curve or args.fine_buckets or args.amd_attention or args.amd_fusion
+                         or args.teacher_cache or args.bf16_cache):
+        raise ValueError("Local trials require the AMD launcher")
+    if args.bucket_actor and not (amd_solo and args.envs == 304):
+        raise ValueError("Bucketed actor requires the 304-environment AMD launcher")
+    if args.bf16_bootstrap and not amd_solo:
+        raise ValueError("BF16 bootstrap requires the AMD single-device launcher")
+    if amd_solo:
+        if not solo_kick or not torch.version.hip or args.a20_mix or not args.focus10:
+            raise ValueError("AMD staging requires the A10 single-device recipe")
+        args.amd_solo = True
     if solo_kick:
         from .devices import ALLOWED
         if not (len(ALLOWED) == 1 and fast_kick and args.resume and args.actor_gpu == 0
                 and args.shard_percent == 0 and not args.assist_actor and args.lean_snapshot
-                and args.publish_after == 2 and args.device == "cuda" and args.gpu_mib):
+                and (args.publish_after == 2 or (amd_solo and args.publish_after in (0, 1)))
+                and args.device == "cuda" and args.gpu_mib):
             raise ValueError("Use training19.py train with one explicitly selected GPU")
     from . import turn
     if args.a20_mix and (not fast_kick or args.focus10 or not args.resume):
@@ -415,7 +450,8 @@ def main(*, gate=None):
     if fast_kick and not (
         args.phase == 1 and args.bucket_step and (args.assist_actor or solo_kick) and args.fast_rollout
         and args.extended_actor and args.wide_learner and args.bf16_residual
-        and args.micro in (64, 96, 128, 160, 192, 224, 256, 320, 384)
+        and (args.micro in (64, 96, 128, 160, 192, 224, 256, 320, 384)
+             or (amd_solo and args.micro == 768 and (args.learner_mib or 0) >= 8192))
         and (solo_kick or 20 <= args.shard_percent <= 65)
         and args.envs * args.horizon == 77824 and not args.store_on_four
     ):
@@ -494,13 +530,17 @@ def main(*, gate=None):
     if args.campaign and (not args.s36 or args.curriculum or args.text or args.hero != "ironclad"):
         raise ValueError("campaign requires a single Ironclad base training recipe")
     if torch.device(args.device).type == "cuda":
-        from .devices import verify_training_visibility
+        if amd_solo:
+            from .amd_windows import verify as verify_training_visibility
+        else:
+            from .devices import verify_training_visibility
 
         verify_training_visibility(gpu_count)
         if solo_kick and (not torch.cuda.is_available() or not torch.cuda.is_bf16_supported(including_emulation=False)):
             raise RuntimeError("Install CUDA PyTorch and select an NVIDIA GPU with native BF16")
-        if not 0 < args.gpu_mib <= 4096:
-            raise ValueError("This project caps the training allocator at 4096 MiB per device")
+        max_mib = 10240 if amd_solo else 4096
+        if not 0 < args.gpu_mib <= max_mib:
+            raise ValueError(f"Training allocator cap is {max_mib} MiB per device")
     if args.graphs and not (args.pipeline and args.bf16 and args.s36):
         raise ValueError("graphs require batched --async --bf16 S36/S49")
     if args.s49 and (args.phase == 0 and not args.teacher or args.fade <= 0 or args.epochs != 1):
@@ -689,6 +729,17 @@ def main(*, gate=None):
 
             enable_bf16_residual(net)
             enable_bf16_residual(acting)
+        if args.amd_attention:
+            from . import amd_attention
+            for model in (net, acting, teacher):
+                amd_attention.enable(model)
+        if args.amd_fusion:
+            from . import amd_fusion
+            for model in (net, acting, teacher):
+                amd_fusion.enable(model)
+        if args.teacher_cache or args.bf16_cache:
+            from .amd_frozen import prepare, refresh
+            prepare(teacher, acting, teacher_cache=args.teacher_cache, bf16_cache=args.bf16_cache)
         if args.fp8:
             from .precision import enable_fp8
 
@@ -716,6 +767,8 @@ def main(*, gate=None):
                 from .s49_async import AsyncKick
 
                 fast = AsyncKick(net, teacher, args, sample, controller, acting)
+                if amd_solo:
+                    actor.acquire_obs = fast.acquire_obs
             elif args.s49_pair:
                 from .s49_pair import S49Pair
 
@@ -740,11 +793,15 @@ def main(*, gate=None):
 
                 actor.fast = RolloutGraphs(
                     acting, args.envs, sample, extended=args.extended_actor, packed=args.packed_actor,
-                    s49=args.s49, compact=fast_kick and args.lean_snapshot and args.micro > 192,
+                    bucket_actor=args.bucket_actor,
+                    s49=args.s49, compact=amd_solo or (fast_kick and args.lean_snapshot and args.micro > 192),
                 )
             else:
                 actor.fast = Fast(acting, args.envs, sample)
             print("CUDA graphs ready", args.envs, args.micro, flush=True)
+            if amd_solo and args.bucket_actor:
+                # Release unused warm-up blocks once, outside the training loop.
+                torch.cuda.empty_cache()
         clock_start = time.monotonic()
         saved_seconds = course.clock if course is not None else 0.0
 
@@ -778,6 +835,8 @@ def main(*, gate=None):
                 main_stream = torch.cuda.current_stream()
                 main_stream.wait_stream(actor_stream)
                 fast.snapshot()
+                if args.bf16_cache:
+                    refresh(acting)
                 actor_stream.wait_stream(main_stream)
             elif args.async_pair:
                 fast.snapshot()
@@ -799,7 +858,8 @@ def main(*, gate=None):
             used_version = published
             before_update = opt.param_groups[0].get("ema_steps", 0)
             swap_start = time.monotonic()
-            if args.pipeline and step < stop:
+            pause_pending = amd_solo and (run / "DRAIN").exists()
+            if args.pipeline and step < stop and not pause_pending:
                 if args.publish_after:
                     # Hold one immutable rollout snapshot, with a tighter policy lag.
                     # An early KL break still publishes exactly once, below.
@@ -831,7 +891,7 @@ def main(*, gate=None):
             if gate is not None:
                 gate("checkpoint")
             learn_s = time.monotonic() - learn_start
-            if args.publish_after and step < stop and fast.publish_pending is not None:
+            if args.publish_after and step < stop and getattr(fast, "publish_pending", None) is not None:
                 fast.publish_pending()
                 fast.publish_pending = None
             if args.size in turn.SIZES:
@@ -901,8 +961,8 @@ def main(*, gate=None):
                 if args.device.startswith("cuda")
                 else 0,
                 actor_gpu_mib=round(torch.cuda.max_memory_reserved(1) / 2**20) if args.actor_gpu else 0,
-                gpu_allocated_mib=round(torch.cuda.max_memory_allocated() / 2**20) if args.solo_overlap else 0,
-                gpu_alloc_retries=torch.cuda.memory_stats()["num_alloc_retries"] if args.solo_overlap else 0,
+                gpu_allocated_mib=round(torch.cuda.max_memory_allocated() / 2**20) if args.solo_overlap or amd_solo else 0,
+                gpu_alloc_retries=torch.cuda.memory_stats()["num_alloc_retries"] if args.solo_overlap or amd_solo else 0,
                 cut=sum(r["truncated"] for r in eps),
                 seconds=round(time.monotonic() - t, 2),
                 **metrics,
@@ -962,20 +1022,20 @@ def main(*, gate=None):
                     if args.pipeline:
                         future = submit(step)
             print(json.dumps(row, allow_nan=False), file=sink, flush=True)
-            stopping = course is not None and (run / "DRAIN").exists()
+            stopping = pause_pending or (course is not None and (run / "DRAIN").exists())
             if course is not None and args.run.startswith("a20_01_"):
                 stopping = stopping or (ROOT/"longrun"/"a20_01"/"PAUSE").exists()
             if step == start + 1 or step % args.save_every == 0 or step == stop or snapshot or stopping:
                 print(json.dumps(row), flush=True)
                 save("latest.pt", step)
-            # Save the first committed EMA after each 100M boundary, even if evaluation lags.
-            milestone = solo_kick and total // 100_000_000 > (total - len(data["obs"])) // 100_000_000
-            if snapshot or milestone:
+            destinations = snapshot_paths(
+                run, course.panel if snapshot else None, total, len(data["obs"]),
+                milestone=solo_kick, curve=args.a10_curve,
+            )
+            if destinations:
                 if writer is not None:
                     writer.flush()
-                dest = run / f"panel-{course.panel:06d}.pt"
-                if milestone and not snapshot:
-                    dest = run / f"milestone-{total // 100_000_000:06d}.pt"
+                dest = destinations[0]
                 temp = dest.with_suffix(".part")
                 torch.save(
                     dict(
@@ -992,9 +1052,8 @@ def main(*, gate=None):
                     temp,
                 )
                 temp.replace(dest)
-                if milestone and snapshot:
+                for extra in destinations[1:]:
                     import shutil
-                    extra = run / f"milestone-{total // 100_000_000:06d}.pt"
                     shutil.copyfile(dest, extra.with_suffix(".part"))
                     extra.with_suffix(".part").replace(extra)
             if stopping:

@@ -3,6 +3,7 @@
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import copy
+import os
 import torch
 
 
@@ -48,6 +49,18 @@ def freeze(obj, *, lean=False):
 def write(folder, name, frozen):
     tmp = folder / (name + ".tmp")
     torch.save(frozen, tmp)
+    if name == "latest.pt" and frozen.get("args", {}).get("amd_solo"):
+        with tmp.open("rb+") as handle:
+            os.fsync(handle.fileno())
+        latest = folder / name
+        if latest.is_file():
+            # Retain the last complete generation without a second 311 MB write.
+            backup = folder / "previous.pt"
+            link = folder / "previous.link.tmp"
+            link.unlink(missing_ok=True)
+            if not backup.exists() or not latest.samefile(backup):
+                link.hardlink_to(latest)
+                link.replace(backup)
     tmp.replace(folder / name)
 
 

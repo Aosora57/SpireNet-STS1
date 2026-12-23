@@ -105,7 +105,11 @@ def backward(net, z, d, w, tot_known, tot_hp, batch_size, args, distil, kick, te
     # executing the teacher at all when the fade reaches zero.
     if torch.is_tensor(kick) or kick > 0:
         with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=args.bf16):
-            t = teacher(x, legal, teacher_layout) if teacher_layout is not None else teacher(x, legal)
+            if getattr(args, "teacher_cache", False):
+                from .amd_frozen import teacher_outputs
+                t = teacher_outputs(teacher, x, legal, teacher_layout)
+            else:
+                t = teacher(x, legal, teacher_layout) if teacher_layout is not None else teacher(x, legal)
         kpi, kv = kick_terms(z, t, x, legal, w, batch_size, a10_only=getattr(args,"a20_mix",False))
         # S49's value coefficient multiplies half the squared value error.
         loss = loss + kick * (
