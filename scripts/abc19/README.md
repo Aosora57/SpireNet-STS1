@@ -1,6 +1,6 @@
 # A10 策略蒸馏对照
 
-适用于本分支的 Windows RX 9070 XT 启动器。脚本复用本地 1B 完整断点、冻结教师与 670M 的历史轨迹。权重、原始轨迹、环境不随 Git 分发。运行目录及校验值见 calibrate.py 和 measure.py。新环境需要先准备上述依赖。
+本实验使用 Windows RX 9070 XT 启动器。请先按照 [1B Release](https://github.com/ahzyang/SpireNet-STS1/releases/tag/amd19-1b-1000038400) 的说明下载权重和实验输入，在新的工作树中恢复 1B 断点、670M 历史轨迹与训练配置。原仓库的 4M 教师和 633M 文件由 training19.py fetch 获取。仅查看评测时，单独下载 Release 中的 evaluation-19m-1b.zip 即可。
 
 - A 组使用固定策略权重 1.5。
 - B 组从教师合法动作未平滑概率中计算前两名之差 d，逐个多选局面使用 0.75 + 0.75 × min(d / 0.20, 1)。损失保留原有事件界面平滑和全批分母，不按权重重新归一化。

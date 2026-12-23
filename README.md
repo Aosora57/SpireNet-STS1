@@ -1,3 +1,5 @@
+> **19M A10 · 1B 实验分支**　[下载推理权重、完整断点、诊断轨迹与评测报告](https://github.com/ahzyang/SpireNet-STS1/releases/tag/amd19-1b-1000038400)　·　[ABC 实验说明](scripts/abc19/README.md)
+
 > **19M 训练分支 · A10**　[从 633,487,360 步续训，含 Windows 和 Linux 命令](TRAINING19.md)　·　[下载完整断点和教师权重](https://github.com/ahzyang/SpireNet-STS1/releases/tag/s49-19m-633487360)
 >
 > 接手续训请先用 Python 3.12 运行 `python setup19.py`。下方原版 4M 演示流程使用另外的环境和模型。
